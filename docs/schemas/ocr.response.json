@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ocr.response.json",
+  "$defs": {
+    "OcrLine": {
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "confidence": {
+          "description": "0~1 인식 신뢰도",
+          "title": "Confidence",
+          "type": "number"
+        },
+        "bbox": {
+          "description": "[x1, y1, x2, y2] 페이지 이미지 픽셀 좌표 (좌상단 기준)",
+          "items": {
+            "type": "number"
+          },
+          "title": "Bbox",
+          "type": "array"
+        }
+      },
+      "required": [
+        "text",
+        "confidence",
+        "bbox"
+      ],
+      "title": "OcrLine",
+      "type": "object"
+    },
+    "OcrPage": {
+      "properties": {
+        "page": {
+          "description": "1부터 시작하는 페이지 번호 (업로드 순서 기준)",
+          "title": "Page",
+          "type": "integer"
+        },
+        "width": {
+          "title": "Width",
+          "type": "integer"
+        },
+        "height": {
+          "title": "Height",
+          "type": "integer"
+        },
+        "text": {
+          "description": "줄을 위→아래 순서로 이어 붙인 전체 텍스트",
+          "title": "Text",
+          "type": "string"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/OcrLine"
+          },
+          "title": "Lines",
+          "type": "array"
+        },
+        "avg_confidence": {
+          "title": "Avg Confidence",
+          "type": "number"
+        },
+        "needs_retake": {
+          "description": "글자를 제대로 못 읽어 다시 찍어야 하는 페이지",
+          "title": "Needs Retake",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "page",
+        "width",
+        "height",
+        "text",
+        "lines",
+        "avg_confidence",
+        "needs_retake"
+      ],
+      "title": "OcrPage",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "page_count": {
+      "title": "Page Count",
+      "type": "integer"
+    },
+    "pages": {
+      "items": {
+        "$ref": "#/$defs/OcrPage"
+      },
+      "title": "Pages",
+      "type": "array"
+    },
+    "retake_pages": {
+      "description": "다시 찍어야 하는 페이지 번호 목록",
+      "items": {
+        "type": "integer"
+      },
+      "title": "Retake Pages",
+      "type": "array"
+    }
+  },
+  "required": [
+    "page_count",
+    "pages",
+    "retake_pages"
+  ],
+  "title": "OcrResponse",
+  "type": "object"
+}

@@ -1,23 +1,24 @@
-# 분석 결과 형식 (findings)
+# AI 분석 결과 형식 (findings · 조건 정리)
 
-> **초안 v0.1** · 작성: 소희(ai) · 의견 받는 중
+> **v0.2** · 작성: 소희(ai) · ai 레포 `/extract`, `/review` 구현 기준 (12/1)
 > 이 형식이 정해져야 backend 저장, frontend 결과 화면, 자문단 정답셋 작성을 시작할 수 있습니다.
+> **JSON Schema**: [docs/schemas/](schemas/) (ai 코드에서 자동 생성, `python scripts/export_schemas.py`). Spring DTO는 이 스키마 기준으로 만듭니다.
 
 | 누가 | 어떻게 쓰나 |
 |---|---|
-| ai | `/review` 응답으로 만든다 |
-| backend | `contract_reviews.findings`, `contract_questions`에 저장한다 |
+| ai | `/extract`, `/review` 응답으로 만든다 |
+| backend | `contract_details`, `contract_reviews`, `contract_questions`에 저장한다 ([6장](#6-backend-저장-매핑-spring)) |
 | frontend | 결과 화면(요약, 위험도, 꼭 알아야 할 점, 상의할 점, 원문 근거), 질문 목록을 그린다 |
 | 연구 | 자문단 정답셋(`expert_answers.answer_items`)을 **같은 형태**로 쓴다 → AI 결과와 자동 비교 |
 
 ## 1. 한눈에 보기
 
-`/review` 응답 예시입니다. 내용은 가상 계약서 기준이며, 판단 문구는 형식을 보여 주기 위한 예시입니다.
+`/review` 응답 예시입니다. 형식을 보여 주려고 4개만 남겼습니다. 가상 계약서로 실제 호출하면 15개(주의 2 · 확인 10 · 양호 3)가 나옵니다.
 
 ```json
 {
   "summary": "보증금 500만 원, 월세 45만 원 계약입니다. 퇴실 청소비 공제와 중도 퇴실 시 중개수수료 부담 조건이 있어 미리 확인이 필요합니다.",
-  "counts": { "CAUTION": 1, "CHECK": 2, "GOOD": 1 },
+  "counts": { "CAUTION": 2, "CHECK": 1, "GOOD": 1 },
   "findings": [
     {
       "id": "f1",
@@ -38,8 +39,8 @@
     },
     {
       "id": "f2",
-      "category": "DISCUSS",
-      "risk_level": "CHECK",
+      "category": "MUST_KNOW",
+      "risk_level": "CAUTION",
       "topic": "DEPOSIT_DEDUCTION",
       "title": "퇴실 청소비 15만 원이 보증금에서 빠져요",
       "explanation": "나갈 때 청소 상태와 관계없이 15만 원을 공제하는 조건입니다.",
@@ -80,9 +81,9 @@
     }
   ],
   "meta": {
-    "model_name": "(미정)",
-    "model_version": "(미정)",
-    "prompt_version": 1
+    "model_name": "gpt-5.5-2026-04-23",
+    "model_version": "gpt-5.5-2026-04-23",
+    "prompt_version": 2
   }
 }
 ```
@@ -112,6 +113,8 @@
 | `clause_label` | string \| null | O | 사람이 읽는 위치. `제1조`, `특약 3항` 등. 못 정하면 `null` |
 | `text` | string | O | 계약서 원문 문장 (프론트에서 가린 이미지를 읽은 것이라 마스킹된 상태) |
 | `bbox` | number[4] \| null | O | `[x1, y1, x2, y2]`, 페이지 크기 대비 0~1 비율. 원본 사진은 분석 후 삭제되므로 화면은 **텍스트 근거 위주**로 보여 주고, bbox는 원본이 있을 때만 씀 |
+
+ai는 LLM이 인용한 문장을 OCR 결과에서 다시 찾아 `text`를 **실제 원문 그대로** 채운다. 원문에서 찾지 못한 인용은 버리고, 근거를 하나도 확인하지 못한 지적은 결과에서 뺀다 (`MISSING` 제외). 그래서 화면의 원문 근거는 항상 계약서에 있는 문장이다.
 
 ### LawRef (법령 근거 · 4주차)
 
@@ -175,7 +178,63 @@
 
 `topic`을 추가·변경할 때는 이 문서를 먼저 고치는 PR을 올립니다 (정답셋과 비교 기준이 바뀌기 때문).
 
-## 5. 정답셋 (`expert_answers.answer_items`)
+## 5. 조건 정리 (`/extract`)
+
+계약 요약(보증금·월세·관리비·기간)과 특약을 뽑습니다. **필드 이름은 ERD `contract_details` 컬럼과 같습니다.** 판독하지 못한 항목은 `null`, 금액은 원 단위 정수, 날짜는 `YYYY-MM-DD`.
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `lease_type` | enum \| null | `MONTHLY_RENT` 월세 / `JEONSE` 전세 / `OTHER` |
+| `contract_kind` | enum \| null | `NEW` 신규 / `RENEWAL` 갱신 / `OTHER` |
+| `property_type` | enum \| null | `ONE_ROOM` / `OFFICETEL` / `APARTMENT` / `VILLA` / `HOUSE` / `OTHER` |
+| `property_address_masked` | string \| null | 소재지 (가려진 그대로) |
+| `deposit_amount` | int \| null | 보증금 |
+| `deposit_schedule` | object[] | `{ kind: CONTRACT/INTERIM/BALANCE/OTHER, amount, due_date }` 계약금·중도금·잔금 |
+| `monthly_rent_amount` | int \| null | 월세 |
+| `rent_payment_day` | int \| null | 매월 지급일 (1~31) |
+| `maintenance_fee_amount` | int \| null | 정액 관리비 |
+| `maintenance_fee_details` | object \| null | `{ included_items[], excluded_items[], calculation, note }` |
+| `contract_signed_date`, `handover_date`, `lease_start_date`, `lease_end_date` | date \| null | 계약일, 인도일, 시작일, 종료일 |
+| `special_terms` | object[] | `{ label: "특약 2항", text, evidence: Evidence \| null }` 특약 항목별, 원문 그대로 |
+| `evidence` | object[] | 항목별 원문 근거. Evidence에 `field`(위 필드 이름)가 붙은 형태 |
+| `meta` | object | `{ model_name, model_version, prompt_version, extraction_version }` |
+
+```json
+{
+  "lease_type": "MONTHLY_RENT", "property_type": "ONE_ROOM",
+  "deposit_amount": 5000000, "monthly_rent_amount": 450000, "rent_payment_day": 25,
+  "maintenance_fee_amount": 50000,
+  "maintenance_fee_details": { "included_items": [], "excluded_items": [], "calculation": "정액", "note": "포함 항목:별도 협의" },
+  "lease_start_date": "2027-01-01", "lease_end_date": "2028-12-31",
+  "special_terms": [{ "label": "특약 2항", "text": "2.퇴실 시 청소비 15만원은 보증금에서 공제한다", "evidence": { "page": 2, "clause_label": "특약 2항", "text": "…", "bbox": [0.098, 0.202, 0.448, 0.213] } }],
+  "evidence": [{ "field": "deposit_amount", "page": 1, "clause_label": "제1조", "text": "제1조(보증금과 차임)보증금 금 오백만원정(W5,000,000)", "bbox": [0.097, 0.296, 0.537, 0.313] }],
+  "meta": { "model_name": "gpt-5.5-2026-04-23", "model_version": "gpt-5.5-2026-04-23", "prompt_version": 1, "extraction_version": 1 }
+}
+```
+
+## 6. backend 저장 매핑 (Spring)
+
+**호출 순서**: `/ocr` → `/extract` → `/review`. 각 응답을 받을 때마다 저장하고 `contracts.processing_status`를 바꿉니다. `/extract` 응답을 `/review`의 `contract`에 그대로 넣으면 검토가 더 정확해집니다. 셋을 합치면 가상 계약서 2쪽 기준 **약 1분 30초**(OCR 20초 + 조건 정리 17초 + 검토 55초)라 비동기로 호출해야 합니다.
+
+**JSON 이름**: ai 응답은 `snake_case`입니다. ai 호출용 DTO에만 `@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)`를 붙이면 프론트용 API(camelCase)는 그대로 둘 수 있습니다.
+
+| ai 응답 | 저장 위치 |
+|---|---|
+| `/ocr` `pages[].text`를 `\n\n`으로 이은 것 | `ocr_results.masked_text` |
+| `/ocr` `pages` 전체 | `ocr_results.pages` (JSONB, 추가 요청) — `/extract`·`/review`에 다시 넘길 때 필요 |
+| `/ocr` `retake_pages` | `ocr_results.retake_pages` (추가 요청) → `RETAKE_REQUIRED` 판단 |
+| `/extract` 각 조건 필드 | `contract_details`의 같은 이름 컬럼 (`deposit_schedule`, `maintenance_fee_details`, `special_terms`는 JSONB) |
+| `/extract` `evidence` | `contract_details` 항목별 근거 (JSONB, 추가 요청) |
+| `/extract` `meta.extraction_version` | `contract_details.extraction_version` |
+| `/review` `summary` | `contract_reviews.summary` |
+| `/review` `findings` 배열 전체 | `contract_reviews.findings` (JSONB) |
+| `/review` `counts` | `contract_reviews` 개수 컬럼 (추가 요청) 또는 `findings`에서 계산 |
+| `/review` `meta.model_name` · `model_version` · `prompt_version` | `contract_reviews`의 같은 이름 컬럼 |
+| `/review` `findings[].question` | `contract_questions` 행 ([3장](#3-요약개수질문)) |
+
+**오류**: LLM 호출 실패·시간 초과는 `502`(`detail`에 사유). 이때 `processing_status = FAILED`, `error_code`에 기록하고 이전 공개 결과는 그대로 둡니다.
+
+## 7. 정답셋 (`expert_answers.answer_items`)
 
 자문단 답변은 **같은 finding 형태**로 입력합니다. 다른 점만 적습니다.
 
@@ -189,7 +248,7 @@
 
 입력은 자문단이 스프레드시트에 `topic / risk_level / 조항 / 원문 / 설명`을 쓰면 운영자(연구 담당)가 이 형태로 옮기는 방식을 생각하고 있습니다.
 
-## 6. 일치율 계산 (초안)
+## 8. 일치율 계산 (초안)
 
 연구 목표(전문가 검토 대체율 50~80%)를 재는 기준입니다. 숫자는 `evaluation_results.score`, 항목별 결과는 `evaluation_details`에 저장합니다.
 
@@ -202,7 +261,7 @@
 
 이 기준은 ai 레포에서 오프라인으로 먼저 돌려 보고, 숫자가 안정되면 `evaluation_results`에 기록합니다.
 
-## 7. 정할 것
+## 9. 정할 것
 
 - [ ] `counts`를 `contract_reviews` 컬럼으로 둘지, `findings`에서 계산할지 (backend)
 - [ ] `contract_questions.source` 컬럼 추가 (backend)

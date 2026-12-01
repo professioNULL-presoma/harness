@@ -1,0 +1,610 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "review.request.json",
+  "$defs": {
+    "DepositInstallment": {
+      "properties": {
+        "kind": {
+          "enum": [
+            "CONTRACT",
+            "INTERIM",
+            "BALANCE",
+            "OTHER"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "amount": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Amount"
+        },
+        "due_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Due Date"
+        }
+      },
+      "required": [
+        "kind",
+        "amount",
+        "due_date"
+      ],
+      "title": "DepositInstallment",
+      "type": "object"
+    },
+    "DocumentPage": {
+      "description": "/extract, /review 입력 페이지. /ocr 응답의 pages를 그대로 넘겨도 된다.\n\nlines·width·height가 있으면 원문 근거에 위치(bbox)를 붙여 준다. 없으면 텍스트만으로 근거를 찾는다.",
+      "properties": {
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        },
+        "height": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Height"
+        },
+        "lines": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/OcrLine"
+          },
+          "title": "Lines",
+          "type": "array"
+        }
+      },
+      "required": [
+        "page",
+        "text"
+      ],
+      "title": "DocumentPage",
+      "type": "object"
+    },
+    "Evidence": {
+      "properties": {
+        "page": {
+          "description": "1부터. 업로드 순서대로 이어 붙인 페이지 번호",
+          "title": "Page",
+          "type": "integer"
+        },
+        "clause_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "사람이 읽는 위치. 제1조, 특약 3항 등",
+          "title": "Clause Label"
+        },
+        "text": {
+          "description": "계약서 원문 문장 (OCR 결과에서 찾은 그대로)",
+          "title": "Text",
+          "type": "string"
+        },
+        "bbox": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "[x1, y1, x2, y2], 페이지 크기 대비 0~1. 위치를 모르면 null",
+          "title": "Bbox"
+        }
+      },
+      "required": [
+        "page",
+        "clause_label",
+        "text",
+        "bbox"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "ExtractMeta": {
+      "properties": {
+        "model_name": {
+          "description": "요청한 모델 (설정값)",
+          "title": "Model Name",
+          "type": "string"
+        },
+        "model_version": {
+          "description": "실제로 응답한 모델 스냅샷",
+          "title": "Model Version",
+          "type": "string"
+        },
+        "prompt_version": {
+          "title": "Prompt Version",
+          "type": "integer"
+        },
+        "extraction_version": {
+          "title": "Extraction Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "model_name",
+        "model_version",
+        "prompt_version",
+        "extraction_version"
+      ],
+      "title": "ExtractMeta",
+      "type": "object"
+    },
+    "ExtractResponse": {
+      "description": "판독하지 못한 항목은 null. 금액은 원 단위, 날짜는 YYYY-MM-DD.",
+      "properties": {
+        "lease_type": {
+          "anyOf": [
+            {
+              "enum": [
+                "MONTHLY_RENT",
+                "JEONSE",
+                "OTHER"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lease Type"
+        },
+        "contract_kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "NEW",
+                "RENEWAL",
+                "OTHER"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Contract Kind"
+        },
+        "property_type": {
+          "anyOf": [
+            {
+              "enum": [
+                "ONE_ROOM",
+                "OFFICETEL",
+                "APARTMENT",
+                "VILLA",
+                "HOUSE",
+                "OTHER"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Property Type"
+        },
+        "property_address_masked": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Property Address Masked"
+        },
+        "deposit_amount": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Deposit Amount"
+        },
+        "deposit_schedule": {
+          "items": {
+            "$ref": "#/$defs/DepositInstallment"
+          },
+          "title": "Deposit Schedule",
+          "type": "array"
+        },
+        "monthly_rent_amount": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Monthly Rent Amount"
+        },
+        "rent_payment_day": {
+          "anyOf": [
+            {
+              "maximum": 31,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rent Payment Day"
+        },
+        "maintenance_fee_amount": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Maintenance Fee Amount"
+        },
+        "maintenance_fee_details": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MaintenanceFeeDetails"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contract_signed_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Contract Signed Date"
+        },
+        "handover_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Handover Date"
+        },
+        "lease_start_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lease Start Date"
+        },
+        "lease_end_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lease End Date"
+        },
+        "special_terms": {
+          "items": {
+            "$ref": "#/$defs/SpecialTerm"
+          },
+          "title": "Special Terms",
+          "type": "array"
+        },
+        "evidence": {
+          "description": "항목별 원문 근거 (contract_details 근거 JSONB)",
+          "items": {
+            "$ref": "#/$defs/FieldEvidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "meta": {
+          "$ref": "#/$defs/ExtractMeta"
+        }
+      },
+      "required": [
+        "lease_type",
+        "contract_kind",
+        "property_type",
+        "property_address_masked",
+        "deposit_amount",
+        "deposit_schedule",
+        "monthly_rent_amount",
+        "rent_payment_day",
+        "maintenance_fee_amount",
+        "maintenance_fee_details",
+        "contract_signed_date",
+        "handover_date",
+        "lease_start_date",
+        "lease_end_date",
+        "special_terms",
+        "evidence",
+        "meta"
+      ],
+      "title": "ExtractResponse",
+      "type": "object"
+    },
+    "FieldEvidence": {
+      "properties": {
+        "page": {
+          "description": "1부터. 업로드 순서대로 이어 붙인 페이지 번호",
+          "title": "Page",
+          "type": "integer"
+        },
+        "clause_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "사람이 읽는 위치. 제1조, 특약 3항 등",
+          "title": "Clause Label"
+        },
+        "text": {
+          "description": "계약서 원문 문장 (OCR 결과에서 찾은 그대로)",
+          "title": "Text",
+          "type": "string"
+        },
+        "bbox": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "[x1, y1, x2, y2], 페이지 크기 대비 0~1. 위치를 모르면 null",
+          "title": "Bbox"
+        },
+        "field": {
+          "enum": [
+            "lease_type",
+            "contract_kind",
+            "property_type",
+            "property_address_masked",
+            "deposit_amount",
+            "deposit_schedule",
+            "monthly_rent_amount",
+            "rent_payment_day",
+            "maintenance_fee_amount",
+            "maintenance_fee_details",
+            "contract_signed_date",
+            "handover_date",
+            "lease_start_date",
+            "lease_end_date"
+          ],
+          "title": "Field",
+          "type": "string"
+        }
+      },
+      "required": [
+        "page",
+        "clause_label",
+        "text",
+        "bbox",
+        "field"
+      ],
+      "title": "FieldEvidence",
+      "type": "object"
+    },
+    "MaintenanceFeeDetails": {
+      "properties": {
+        "included_items": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Included Items",
+          "type": "array"
+        },
+        "excluded_items": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Excluded Items",
+          "type": "array"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Calculation"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Note"
+        }
+      },
+      "required": [
+        "included_items",
+        "excluded_items",
+        "calculation",
+        "note"
+      ],
+      "title": "MaintenanceFeeDetails",
+      "type": "object"
+    },
+    "OcrLine": {
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "confidence": {
+          "description": "0~1 인식 신뢰도",
+          "title": "Confidence",
+          "type": "number"
+        },
+        "bbox": {
+          "description": "[x1, y1, x2, y2] 페이지 이미지 픽셀 좌표 (좌상단 기준)",
+          "items": {
+            "type": "number"
+          },
+          "title": "Bbox",
+          "type": "array"
+        }
+      },
+      "required": [
+        "text",
+        "confidence",
+        "bbox"
+      ],
+      "title": "OcrLine",
+      "type": "object"
+    },
+    "SpecialTerm": {
+      "properties": {
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Label"
+        },
+        "text": {
+          "description": "특약 문장. 원문에서 찾았으면 원문 그대로",
+          "title": "Text",
+          "type": "string"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Evidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "원문에서 찾은 특약 문장과 위치. 못 찾으면 null"
+        }
+      },
+      "required": [
+        "label",
+        "text",
+        "evidence"
+      ],
+      "title": "SpecialTerm",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "pages": {
+      "description": "/ocr 응답의 pages (마스킹된 텍스트)",
+      "items": {
+        "$ref": "#/$defs/DocumentPage"
+      },
+      "minItems": 1,
+      "title": "Pages",
+      "type": "array"
+    },
+    "contract": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ExtractResponse"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "/extract 응답. 있으면 정리된 조건을 참고해 더 정확히 검토한다"
+    }
+  },
+  "required": [
+    "pages"
+  ],
+  "title": "ReviewRequest",
+  "type": "object"
+}
