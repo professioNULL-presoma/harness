@@ -19,6 +19,8 @@
 |---|---|
 | [CONVENTION.md](CONVENTION.md) | 브랜치, 커밋, 이슈, PR, 리뷰, 배포, 보안 규칙 |
 | [docs/api.md](docs/api.md) | API 명세 |
+| [docs/findings.md](docs/findings.md) | AI 분석 결과(조건 정리·검토)·정답셋 형식, backend 저장 매핑, 일치율 계산 초안 |
+| [docs/schemas/](docs/schemas/) | ai API 요청·응답 JSON Schema (ai 코드에서 자동 생성) |
 
 ## 일정
 

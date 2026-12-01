@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "extract.request.json",
+  "$defs": {
+    "DocumentPage": {
+      "description": "/extract, /review 입력 페이지. /ocr 응답의 pages를 그대로 넘겨도 된다.\n\nlines·width·height가 있으면 원문 근거에 위치(bbox)를 붙여 준다. 없으면 텍스트만으로 근거를 찾는다.",
+      "properties": {
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        },
+        "height": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Height"
+        },
+        "lines": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/OcrLine"
+          },
+          "title": "Lines",
+          "type": "array"
+        }
+      },
+      "required": [
+        "page",
+        "text"
+      ],
+      "title": "DocumentPage",
+      "type": "object"
+    },
+    "OcrLine": {
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "confidence": {
+          "description": "0~1 인식 신뢰도",
+          "title": "Confidence",
+          "type": "number"
+        },
+        "bbox": {
+          "description": "[x1, y1, x2, y2] 페이지 이미지 픽셀 좌표 (좌상단 기준)",
+          "items": {
+            "type": "number"
+          },
+          "title": "Bbox",
+          "type": "array"
+        }
+      },
+      "required": [
+        "text",
+        "confidence",
+        "bbox"
+      ],
+      "title": "OcrLine",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "pages": {
+      "description": "/ocr 응답의 pages (마스킹된 텍스트)",
+      "items": {
+        "$ref": "#/$defs/DocumentPage"
+      },
+      "minItems": 1,
+      "title": "Pages",
+      "type": "array"
+    }
+  },
+  "required": [
+    "pages"
+  ],
+  "title": "ExtractRequest",
+  "type": "object"
+}

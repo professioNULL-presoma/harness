@@ -1,0 +1,269 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "review.response.json",
+  "$defs": {
+    "Evidence": {
+      "properties": {
+        "page": {
+          "description": "1부터. 업로드 순서대로 이어 붙인 페이지 번호",
+          "title": "Page",
+          "type": "integer"
+        },
+        "clause_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "사람이 읽는 위치. 제1조, 특약 3항 등",
+          "title": "Clause Label"
+        },
+        "text": {
+          "description": "계약서 원문 문장 (OCR 결과에서 찾은 그대로)",
+          "title": "Text",
+          "type": "string"
+        },
+        "bbox": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "[x1, y1, x2, y2], 페이지 크기 대비 0~1. 위치를 모르면 null",
+          "title": "Bbox"
+        }
+      },
+      "required": [
+        "page",
+        "clause_label",
+        "text",
+        "bbox"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Finding": {
+      "properties": {
+        "id": {
+          "description": "응답 안에서만 고유 (f1, f2 …)",
+          "title": "Id",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "MUST_KNOW",
+            "DISCUSS",
+            "MISSING"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "risk_level": {
+          "enum": [
+            "CAUTION",
+            "CHECK",
+            "GOOD"
+          ],
+          "title": "Risk Level",
+          "type": "string"
+        },
+        "topic": {
+          "enum": [
+            "DEPOSIT",
+            "DEPOSIT_DEDUCTION",
+            "RENT",
+            "MAINTENANCE_FEE",
+            "LEASE_TERM",
+            "EARLY_TERMINATION",
+            "RESTORATION",
+            "REPAIR",
+            "BROKERAGE_FEE",
+            "USE_RESTRICTION",
+            "PROPERTY_RIGHTS",
+            "LANDLORD_IDENTITY",
+            "MOVE_IN_REGISTRATION",
+            "OTHER"
+          ],
+          "title": "Topic",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "explanation": {
+          "title": "Explanation",
+          "type": "string"
+        },
+        "actions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Actions",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "question": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "집주인에게 물어볼 질문. GOOD은 null",
+          "title": "Question"
+        },
+        "law_refs": {
+          "description": "법령 근거. RAG 붙기 전까지는 []",
+          "items": {
+            "$ref": "#/$defs/LawRef"
+          },
+          "title": "Law Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "category",
+        "risk_level",
+        "topic",
+        "title",
+        "explanation",
+        "actions",
+        "evidence",
+        "question",
+        "law_refs"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "LawRef": {
+      "properties": {
+        "law_name": {
+          "title": "Law Name",
+          "type": "string"
+        },
+        "article": {
+          "title": "Article",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "effective_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Effective Date"
+        }
+      },
+      "required": [
+        "law_name",
+        "article",
+        "text",
+        "effective_date"
+      ],
+      "title": "LawRef",
+      "type": "object"
+    },
+    "LlmMeta": {
+      "properties": {
+        "model_name": {
+          "description": "요청한 모델 (설정값)",
+          "title": "Model Name",
+          "type": "string"
+        },
+        "model_version": {
+          "description": "실제로 응답한 모델 스냅샷",
+          "title": "Model Version",
+          "type": "string"
+        },
+        "prompt_version": {
+          "title": "Prompt Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "model_name",
+        "model_version",
+        "prompt_version"
+      ],
+      "title": "LlmMeta",
+      "type": "object"
+    },
+    "RiskCounts": {
+      "properties": {
+        "CAUTION": {
+          "title": "Caution",
+          "type": "integer"
+        },
+        "CHECK": {
+          "title": "Check",
+          "type": "integer"
+        },
+        "GOOD": {
+          "title": "Good",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "CAUTION",
+        "CHECK",
+        "GOOD"
+      ],
+      "title": "RiskCounts",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "summary": {
+      "title": "Summary",
+      "type": "string"
+    },
+    "counts": {
+      "$ref": "#/$defs/RiskCounts"
+    },
+    "findings": {
+      "description": "위험도 순(CAUTION → CHECK → GOOD)",
+      "items": {
+        "$ref": "#/$defs/Finding"
+      },
+      "title": "Findings",
+      "type": "array"
+    },
+    "meta": {
+      "$ref": "#/$defs/LlmMeta"
+    }
+  },
+  "required": [
+    "summary",
+    "counts",
+    "findings",
+    "meta"
+  ],
+  "title": "ReviewResponse",
+  "type": "object"
+}
