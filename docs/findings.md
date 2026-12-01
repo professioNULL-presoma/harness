@@ -137,7 +137,7 @@ ai는 LLM이 인용한 문장을 OCR 결과에서 다시 찾아 `text`를 **실�
 | `question_text` | `question` |
 | `evidence` | `evidence[0].text` (없으면 NULL) |
 | `display_order` | `risk_level` 순(CAUTION → CHECK), 같으면 `findings` 순서 |
-| `source` (추가 요청) | `AI`. 사용자가 직접 추가한 질문은 `USER` |
+| `source` (테이블 생성 시 추가) | `AI`. 사용자가 직접 추가한 질문은 `USER` |
 
 ## 4. 코드표
 
@@ -199,16 +199,63 @@ ai는 LLM이 인용한 문장을 OCR 결과에서 다시 찾아 `text`를 **실�
 | `evidence` | object[] | 항목별 원문 근거. Evidence에 `field`(위 필드 이름)가 붙은 형태 |
 | `meta` | object | `{ model_name, model_version, prompt_version, extraction_version }` |
 
+아래는 가상 계약서로 실제 호출한 응답입니다 (`special_terms`, `evidence`만 일부 생략). **모든 키는 항상 들어 있고**, 값이 없으면 `null`이나 `[]`입니다. 이 응답을 그대로 `/review`의 `contract`에 넣으면 됩니다. 키를 빼고 보내면 `422`가 납니다.
+
 ```json
 {
-  "lease_type": "MONTHLY_RENT", "property_type": "ONE_ROOM",
-  "deposit_amount": 5000000, "monthly_rent_amount": 450000, "rent_payment_day": 25,
+  "lease_type": "MONTHLY_RENT",
+  "contract_kind": null,
+  "property_type": "ONE_ROOM",
+  "property_address_masked": "부산광역시 금정구 가상로 123,101동 202호",
+  "deposit_amount": 5000000,
+  "deposit_schedule": [],
+  "monthly_rent_amount": 450000,
+  "rent_payment_day": 25,
   "maintenance_fee_amount": 50000,
-  "maintenance_fee_details": { "included_items": [], "excluded_items": [], "calculation": "정액", "note": "포함 항목:별도 협의" },
-  "lease_start_date": "2027-01-01", "lease_end_date": "2028-12-31",
-  "special_terms": [{ "label": "특약 2항", "text": "2.퇴실 시 청소비 15만원은 보증금에서 공제한다", "evidence": { "page": 2, "clause_label": "특약 2항", "text": "…", "bbox": [0.098, 0.202, 0.448, 0.213] } }],
-  "evidence": [{ "field": "deposit_amount", "page": 1, "clause_label": "제1조", "text": "제1조(보증금과 차임)보증금 금 오백만원정(W5,000,000)", "bbox": [0.097, 0.296, 0.537, 0.313] }],
-  "meta": { "model_name": "gpt-5.5-2026-04-23", "model_version": "gpt-5.5-2026-04-23", "prompt_version": 1, "extraction_version": 1 }
+  "maintenance_fee_details": {
+    "included_items": [],
+    "excluded_items": [],
+    "calculation": "정액",
+    "note": "포함 항목:별도 협의"
+  },
+  "contract_signed_date": "2026-12-01",
+  "handover_date": "2027-01-01",
+  "lease_start_date": "2027-01-01",
+  "lease_end_date": "2028-12-31",
+  "special_terms": [
+    {
+      "label": "특약 2항",
+      "text": "2.퇴실 시 청소비 15만원은 보증금에서 공제한다",
+      "evidence": {
+        "page": 2,
+        "clause_label": "특약 2항",
+        "text": "2.퇴실 시 청소비 15만원은 보증금에서 공제한다",
+        "bbox": [0.099, 0.202, 0.448, 0.213]
+      }
+    }
+  ],
+  "evidence": [
+    {
+      "field": "deposit_amount",
+      "page": 1,
+      "clause_label": "제1조",
+      "text": "제1조(보증금과 차임)보증금 금 오백만원정(W5,000,000)",
+      "bbox": [0.097, 0.296, 0.537, 0.312]
+    },
+    {
+      "field": "lease_end_date",
+      "page": 1,
+      "clause_label": "제2조",
+      "text": "임대차 기간은 인도일로부터 2028년 12월 31일까지(24개월)로 한다.",
+      "bbox": [0.102, 0.415, 0.592, 0.428]
+    }
+  ],
+  "meta": {
+    "model_name": "gpt-5.5-2026-04-23",
+    "model_version": "gpt-5.5-2026-04-23",
+    "prompt_version": 1,
+    "extraction_version": 1
+  }
 }
 ```
 
@@ -218,19 +265,26 @@ ai는 LLM이 인용한 문장을 OCR 결과에서 다시 찾아 `text`를 **실�
 
 **JSON 이름**: ai 응답은 `snake_case`입니다. ai 호출용 DTO에만 `@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)`를 붙이면 프론트용 API(camelCase)는 그대로 둘 수 있습니다.
 
-| ai 응답 | 저장 위치 |
-|---|---|
-| `/ocr` `pages[].text`를 `\n\n`으로 이은 것 | `ocr_results.masked_text` |
-| `/ocr` `pages` 전체 | `ocr_results.pages` (JSONB, 추가 요청) — `/extract`·`/review`에 다시 넘길 때 필요 |
-| `/ocr` `retake_pages` | `ocr_results.retake_pages` (추가 요청) → `RETAKE_REQUIRED` 판단 |
-| `/extract` 각 조건 필드 | `contract_details`의 같은 이름 컬럼 (`deposit_schedule`, `maintenance_fee_details`, `special_terms`는 JSONB) |
-| `/extract` `evidence` | `contract_details` 항목별 근거 (JSONB, 추가 요청) |
-| `/extract` `meta.extraction_version` | `contract_details.extraction_version` |
-| `/review` `summary` | `contract_reviews.summary` |
-| `/review` `findings` 배열 전체 | `contract_reviews.findings` (JSONB) |
-| `/review` `counts` | `contract_reviews` 개수 컬럼 (추가 요청) 또는 `findings`에서 계산 |
-| `/review` `meta.model_name` · `model_version` · `prompt_version` | `contract_reviews`의 같은 이름 컬럼 |
-| `/review` `findings[].question` | `contract_questions` 행 ([3장](#3-요약개수질문)) |
+backend V2 마이그레이션 기준입니다. **ai 값**은 응답을 그대로 저장하고, **Spring이 채우는 값**은 ai가 모르는 DB·파일 정보입니다.
+
+| 저장 위치 | ai 값 (그대로 저장) | Spring이 채우는 값 |
+|---|---|---|
+| `ocr_results.masked_text` | `/ocr` `pages[].text`를 `\n\n`으로 이은 것 | — |
+| `ocr_results.pages` (JSONB) | `/ocr` `pages` 배열 그대로 (`page`, `width`, `height`, `text`, `lines`, `avg_confidence`, `needs_retake`) | 페이지마다 원본 파일 정보 (`contract_file_id`, `upload_order`). ai는 파일을 받은 순서대로 페이지를 이어 번호를 매기므로, 파일별 쪽수로 매핑한다 (ai #2에서 `file_order`를 응답에 넣을 예정) |
+| `ocr_results.retake_pages` (JSONB) | `/ocr` `retake_pages` (페이지 번호 배열) | 비어 있지 않으면 `ocr_results`·`contracts`의 `processing_status = RETAKE_REQUIRED`. 다시 찍은 OCR은 새 행에 `parent_ocr_result_id`로 연결 |
+| `ocr_results.ocr_engine`, `engine_version` | (ai #2에서 응답에 추가 예정) | 그 전까지 `PaddleOCR`, `3.7.0` |
+| `contract_details`의 조건 컬럼 | `/extract`의 같은 이름 필드 (`deposit_schedule`, `maintenance_fee_details`, `special_terms`는 JSONB) | `contract_id`, `ocr_result_id`, `revision_no`, `extraction_status` |
+| `contract_details.field_evidence` (JSONB) | `/extract` `evidence` 배열 그대로 | — |
+| `contract_details.extraction_version` | `/extract` `meta.extraction_version` | — |
+| `contract_reviews.summary` | `/review` `summary` | — |
+| `contract_reviews.findings` (JSONB 배열) | `/review` `findings` 배열 그대로 | — |
+| `contract_reviews.model_name` · `model_version` · `prompt_version` | `/review` `meta`의 같은 이름 값 | `contract_detail_id`, `revision_no`, `result_status`, `started_at`, `completed_at` |
+| 주의·확인 개수 | `/review` `counts` | V2에 컬럼 없음. 목록 API에서 쓰려면 컬럼을 추가하거나 `findings`에서 계산 |
+| `contract_questions` (테이블 미생성) | `/review` `findings[].question` | `source = AI`, `display_order` ([3장](#3-요약개수질문)) |
+
+`ocr_results.pages`에 Spring이 키(`contract_file_id` 등)를 덧붙인 채로 `/extract`·`/review`에 넘겨도 됩니다. ai는 모르는 키를 무시합니다.
+
+`/extract`의 `meta.model_name`·`model_version`·`prompt_version`은 `contract_details`에 저장할 컬럼이 없습니다. 추출 결과를 모델별로 비교할 일이 생기면 컬럼 추가를 논의합니다.
 
 **오류**: LLM 호출 실패·시간 초과는 `502`(`detail`에 사유). 이때 `processing_status = FAILED`, `error_code`에 기록하고 이전 공개 결과는 그대로 둡니다.
 
@@ -263,8 +317,9 @@ ai는 LLM이 인용한 문장을 OCR 결과에서 다시 찾아 `text`를 **실�
 
 ## 9. 정할 것
 
+- [x] `ocr_results.pages`·`retake_pages`, `contract_details.field_evidence` (backend V2 반영)
 - [ ] `counts`를 `contract_reviews` 컬럼으로 둘지, `findings`에서 계산할지 (backend)
-- [ ] `contract_questions.source` 컬럼 추가 (backend)
+- [ ] `contract_questions` 테이블과 `source` 컬럼 (backend)
 - [ ] `topic` 목록이 자문단이 보는 관점과 맞는지 (자문단 1차 검토)
 - [ ] 결과 화면에서 `GOOD` 항목을 어디에, 몇 개까지 보여 줄지 (frontend)
 - [ ] 일치율 짝 맞추기 기준과 대체율 목표에 쓸 지표 (연구)
