@@ -554,20 +554,13 @@
           "title": "Label"
         },
         "text": {
-          "description": "특약 문장. 원문에서 찾았으면 원문 그대로",
+          "description": "특약 문장 (OCR 원문 그대로)",
           "title": "Text",
           "type": "string"
         },
         "evidence": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Evidence"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "원문에서 찾은 특약 문장과 위치. 못 찾으면 null"
+          "$ref": "#/$defs/Evidence",
+          "description": "원문에서 찾은 특약 문장과 위치. 원문에서 확인된 특약만 담는다"
         }
       },
       "required": [

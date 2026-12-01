@@ -114,7 +114,7 @@
 | `text` | string | O | 계약서 원문 문장 (프론트에서 가린 이미지를 읽은 것이라 마스킹된 상태) |
 | `bbox` | number[4] \| null | O | `[x1, y1, x2, y2]`, 페이지 크기 대비 0~1 비율. 원본 사진은 분석 후 삭제되므로 화면은 **텍스트 근거 위주**로 보여 주고, bbox는 원본이 있을 때만 씀 |
 
-ai는 LLM이 인용한 문장을 OCR 결과에서 다시 찾아 `text`를 **실제 원문 그대로** 채운다. 원문에서 찾지 못한 인용은 버리고, 근거를 하나도 확인하지 못한 지적은 결과에서 뺀다 (`MISSING` 제외). 그래서 화면의 원문 근거는 항상 계약서에 있는 문장이다.
+ai는 LLM이 인용한 문장을 OCR 결과에서 다시 찾아 `text`를 **실제 원문 그대로** 채운다. 모든 페이지에서 정확히 일치하는 문장을 먼저 찾고, 없으면 비슷한 한 줄을 쓰되 인용문의 숫자(금액·날짜)가 그 줄에 모두 있을 때만 인정한다. 원문에서 찾지 못한 인용은 버리고, 근거를 하나도 확인하지 못한 지적은 결과에서 뺀다 (`MISSING` 제외). 그래서 화면의 원문 근거는 항상 계약서에 있는 문장이다.
 
 ### LawRef (법령 근거 · 4주차)
 
@@ -195,7 +195,7 @@ ai는 LLM이 인용한 문장을 OCR 결과에서 다시 찾아 `text`를 **실�
 | `maintenance_fee_amount` | int \| null | 정액 관리비 |
 | `maintenance_fee_details` | object \| null | `{ included_items[], excluded_items[], calculation, note }` |
 | `contract_signed_date`, `handover_date`, `lease_start_date`, `lease_end_date` | date \| null | 계약일, 인도일, 시작일, 종료일 |
-| `special_terms` | object[] | `{ label: "특약 2항", text, evidence: Evidence \| null }` 특약 항목별, 원문 그대로 |
+| `special_terms` | object[] | `{ label: "특약 2항", text, evidence: Evidence }` 특약 항목별. **OCR 원문에서 확인된 특약만** 담으므로 `text`는 원문 그대로이고 `evidence`가 항상 있음 |
 | `evidence` | object[] | 항목별 원문 근거. Evidence에 `field`(위 필드 이름)가 붙은 형태 |
 | `meta` | object | `{ model_name, model_version, prompt_version, extraction_version }` |
 
@@ -286,7 +286,18 @@ backend V2 마이그레이션 기준입니다. **ai 값**은 응답을 그대로
 
 `/extract`의 `meta.model_name`·`model_version`·`prompt_version`은 `contract_details`에 저장할 컬럼이 없습니다. 추출 결과를 모델별로 비교할 일이 생기면 컬럼 추가를 논의합니다.
 
-**오류**: LLM 호출 실패·시간 초과는 `502`(`detail`에 사유). 이때 `processing_status = FAILED`, `error_code`에 기록하고 이전 공개 결과는 그대로 둡니다.
+**오류·제한 시간·재시도**
+
+| 상황 | ai 응답 | backend 처리 (제안) |
+|---|---|---|
+| LLM 시간 초과 | `504` | 재시도 1회 |
+| 그 밖의 LLM 실패 (요금 한도, 일시 장애 등) | `502` | 재시도 1회 |
+| S3 파일 읽기 실패 | `502` | 재시도 1회 |
+| 입력 형식 오류 | `422` | 재시도하지 않음 (요청 수정) |
+
+- ai는 **재시도하지 않습니다**(SDK 재시도 0회). 재시도는 backend가 맡아서 시도 횟수가 곱으로 늘어나지 않게 합니다.
+- ai의 단계별 LLM 제한 시간: `/extract` 90초, `/review` 180초 (가상 계약서 2쪽 실측 17초·55초의 약 3~5배). backend의 HTTP 읽기 타임아웃은 이보다 길게(예: 120초·210초) 잡아야 ai의 `504`를 받을 수 있습니다.
+- 재시도까지 실패하면 `processing_status = FAILED`, `error_code`에 기록하고 이전 공개 결과는 그대로 둡니다.
 
 ## 7. 정답셋 (`expert_answers.answer_items`)
 
