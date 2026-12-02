@@ -240,6 +240,7 @@
   },
   "properties": {
     "summary": {
+      "description": "검증된 계약 조건(contract)과 최종 findings로만 서버가 만든 요약",
       "title": "Summary",
       "type": "string"
     },
