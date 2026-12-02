@@ -1,6 +1,6 @@
 # AI 분석 결과 형식 (findings · 조건 정리)
 
-> **v0.3** · 작성: 소희(ai) · ai 레포 `/extract`, `/review` 구현 기준 (12/2: 근거 뜻 비교, 값·근거 일치 확인 추가)
+> **v0.3** · 작성: 소희(ai) · ai 레포 `/extract`, `/review` 구현 기준 (12/2: 근거 뜻 비교, 값·근거 일치 확인, 서버가 만드는 summary)
 > 이 형식이 정해져야 backend 저장, frontend 결과 화면, 자문단 정답셋 작성을 시작할 수 있습니다.
 > **JSON Schema**: [docs/schemas/](schemas/) (ai 코드에서 자동 생성, `python scripts/export_schemas.py`). Spring DTO는 이 스키마 기준으로 만듭니다.
 
@@ -17,7 +17,7 @@
 
 ```json
 {
-  "summary": "보증금 500만 원, 월세 45만 원 계약입니다. 퇴실 청소비 공제와 중도 퇴실 시 중개수수료 부담 조건이 있어 미리 확인이 필요합니다.",
+  "summary": "보증금 500만 원, 월세 45만 원, 관리비 5만 원, 계약 기간 2027년 1월 1일~2028년 12월 31일인 계약이에요. 주의할 점 2개, 확인할 점 10개를 찾았어요. 특히 보증금 공제, 중도 퇴실 조건은 계약 전에 꼭 확인해 보세요. 계약서에 빠진 내용 5개도 집주인과 정해 두면 좋아요.",
   "counts": { "CAUTION": 2, "CHECK": 1, "GOOD": 1 },
   "findings": [
     {
@@ -83,7 +83,7 @@
   "meta": {
     "model_name": "gpt-5.5-2026-04-23",
     "model_version": "gpt-5.5-2026-04-23",
-    "prompt_version": 3
+    "prompt_version": 4
   }
 }
 ```
@@ -128,6 +128,7 @@ ai는 LLM이 인용한 문장을 OCR 결과에서 다시 찾아 `text`를 **실�
 ## 3. 요약·개수·질문
 
 - `summary`: 결과 화면 맨 위 요약. → `contract_reviews.summary`
+  - `summary`는 LLM이 쓰지 않고 서버가 만듭니다. 검증된 계약 조건(`contract`, 즉 /extract 응답의 null 아닌 금액·기간)과 최종 `findings`의 개수·주의 주제만 씁니다. 그래서 findings에서 빠진 주장(예: 근거 없는 "월세 50만 원")은 요약에도 나오지 않습니다. `contract`를 안 넣으면 조건 문장 없이 findings만으로 만듭니다
 - `counts`: `risk_level`별 개수. 홈 목록의 "주의 N · 확인 N" 표시용. → `contract_reviews`에 컬럼으로 둘지 backend와 결정
 - 질문 목록: `findings[].question`이 있는 항목마다 `contract_questions` 한 행으로 저장
 
