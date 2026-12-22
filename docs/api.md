@@ -1,4 +1,8 @@
-# 집사 등기부 확인 API
+# API 명세
+
+백엔드가 API를 만들거나 바꿀 때 이 문서를 먼저 고치는 PR을 올립니다. 프론트는 이 문서를 기준으로 연동합니다.
+
+## 등기부 확인 API
 
 **프론트 연동 초안 · 2026-12-22 · [backend #30](https://github.com/professioNULL-presoma/backend/issues/30)**
 
@@ -15,7 +19,7 @@ Base URL은 `https://myzipsa.org/api`다. 아래 경로의 `/v1`을 한 번만 �
 
 내부 엔진 규격은 [POST /check](./check.md)를 참고한다. 기본 확인은 2번부터 시작한다. 등기부로 상세 확인할 때는 1번부터 시작한다.
 
-## 1. 등기부 PDF 올리기 (상세 확인)
+### 1. 등기부 PDF 올리기 (상세 확인)
 
 개인정보를 가린 최종 PDF 한 개를 사용한다. 현재 동의 문서의 UUID를 consentDocumentId로 보내고 실제 동의를 받은 경우에만 agreed를 true로 보낸다. checksumSha256은 최종 파일 바이트의 SHA-256을 Base64로 인코딩한 값이다.
 
@@ -41,7 +45,7 @@ if (!uploaded.ok) throw new Error("파일 업로드 실패");
 
 S3에는 서명된 fields 전체와 마지막 file만 보낸다. 앱 토큰을 보내지 않고 multipart 경계는 브라우저에 맡긴다. 만료 시 권한을 다시 발급받는다. objectUrl은 저장 위치이며 업로드 대상은 uploadUrl이다.
 
-## 2. 확인 요청
+### 2. 확인 요청
 
 기본 확인은 `uploadId`를 생략하거나 null로 보내고, 상세 확인은 S3 업로드 성공 후 발급된 ID를 포함한다. 둘 다 POST /v1/checks를 사용한다. 기본 확인은 요청마다 새 checkId가 발급된다.
 
@@ -63,7 +67,7 @@ S3에는 서명된 fields 전체와 마지막 file만 보낸다. 앱 토큰을 �
 {"checkId":"af342e73-d1de-4486-b1a9-050713519598","status":"PROCESSING"}
 ```
 
-## 3. 결과 조회
+### 3. 결과 조회
 
 GET /v1/checks/{checkId}가 PROCESSING이면 result는 null이다. 3초 간격으로 조회하고 화면 이탈 또는 COMPLETED, FAILED에서 중단한다. 아래는 완료 응답 예시다.
 
@@ -75,7 +79,7 @@ GET /v1/checks/{checkId}가 PROCESSING이면 result는 null이다. 3초 간격�
 
 엔진 오류나 잘못된 응답은 `{"status":"FAILED","result":null,"failure":{"code":"CHECK_FAILED","message":"확인을 완료하지 못했습니다."}}`와 checkId를 반환한다. 원본 주소와 S3 키는 공개 결과·내역에 포함하지 않는다.
 
-## 4. 내 확인 내역
+### 4. 내 확인 내역
 
 GET /v1/checks는 본인 기록만 최신순으로 반환한다. page는 0부터, size는 기본 20이며 1~100이다. 빈 목록도 200과 items=[]를 반환한다.
 
@@ -83,13 +87,13 @@ GET /v1/checks는 본인 기록만 최신순으로 반환한다. page는 0부터
 {"items":[{"checkId":"af342e73-d1de-4486-b1a9-050713519598","status":"COMPLETED","createdAt":"2026-12-21T06:00:00Z"}],"page":0,"size":20,"hasNext":false}
 ```
 
-## 오류 처리
+### 오류 처리
 
 오류는 error.code, error.message, error.details를 읽는다. 400은 입력 수정, 401은 재인증, 404는 타인 소유와 미존재를 동일하게 안내한다. 409는 동의 버전 또는 업로드 충돌, 413은 용량, 415는 파일 형식을 확인한다. 422는 등기부 마스킹 또는 PDF 텍스트 상태를 확인한다. 503은 접수 실패로 안내한다. S3 오류는 별도로 처리하고 확인 요청을 중단한다.
 
-## 이전 계약서 분석 명세
+## 계약서 특약 확인 API
 
-아래는 이전 기획의 기록이다. 등기부 화면은 위의 네 API를 기준으로 협의한다.
+월세 계약서의 특약을 확인하는 보조 기능이다. 아래는 이 기능에 필요한 인증·동의, 계약서 등록 및 분석 결과 조회 절차다.
 
 - 인증: `Authorization: Bearer <accessToken>`
 - 날짜: ISO 8601 (`2026-12-09T19:00:00+09:00`)
@@ -104,7 +108,7 @@ GET /v1/checks는 본인 기록만 최신순으로 반환한다. page는 0부터
 { "success": false, "data": null, "error": { "code": "CONTRACT_NOT_FOUND", "message": "계약서를 찾을 수 없습니다." } }
 ```
 
-## 엔드포인트 목록
+### 엔드포인트 목록
 
 | 기능 | Method | URL | 인증 | 담당 | 상태 |
 |---|---|---|---|---|---|
@@ -118,9 +122,9 @@ GET /v1/checks는 본인 기록만 최신순으로 반환한다. page는 0부터
 
 상태: `설계 중` → `개발 중` → `완료`
 
-## 인증과 동의 문서
+### 인증과 동의 문서
 
-### GET `/consent-documents/{type}`
+#### GET `/consent-documents/{type}`
 
 현재 시행 중인 활성 문서 중 최신 버전을 반환한다. `type`은 `SIGNUP_PRIVACY`, `CONTRACT_PROCESSING`, `EXPERT_SHARING`, `RESEARCH_USE` 중 하나다.
 
@@ -130,7 +134,7 @@ GET /v1/checks는 본인 기록만 최신순으로 반환한다. page는 0부터
 | 400 | `INVALID_INPUT` |
 | 404 | `CONSENT_DOCUMENT_NOT_FOUND` |
 
-### POST `/auth/signup`
+#### POST `/auth/signup`
 
 `Content-Type: application/json`으로 보낸다.
 
@@ -148,7 +152,7 @@ GET /v1/checks는 본인 기록만 최신순으로 반환한다. page는 0부터
 | 404 | `CONSENT_DOCUMENT_NOT_FOUND` |
 | 409 | `EMAIL_ALREADY_EXISTS` |
 
-### POST `/auth/login`
+#### POST `/auth/login`
 
 JSON으로 `email`과 `password`를 보낸다. 발급된 JWT는 1시간 동안 유효하다.
 
@@ -159,7 +163,7 @@ JSON으로 `email`과 `password`를 보낸다. 발급된 JWT는 1시간 동안 �
 | 401 | `INVALID_CREDENTIALS` |
 | 503 | `AUTH_UNAVAILABLE` |
 
-### GET `/auth/me`
+#### GET `/auth/me`
 
 `Authorization: Bearer <accessToken>`을 보낸다.
 
@@ -169,17 +173,17 @@ JSON으로 `email`과 `password`를 보낸다. 발급된 JWT는 1시간 동안 �
 | 401 | `INVALID_ACCESS_TOKEN` |
 | 503 | `AUTH_UNAVAILABLE` |
 
-## 계약서 내역과 분석 결과
+### 계약서 내역과 분석 결과
 
 두 API에 `Authorization: Bearer <accessToken>`을 보낸다.
 
-### GET `/contracts`
+#### GET `/contracts`
 
 로그인한 회원의 삭제되지 않은 계약서를 최신순으로 반환한다. `data`는 배열이며 항목은 `{ id, title, processingStatus, createdAt }`이다. 내역이 없으면 빈 배열을 반환한다. 제목이 없는 계약서는 `title`이 `null`이다.
 
 `processingStatus` 값은 `UPLOADED`, `OCR_PROCESSING`, `RETAKE_REQUIRED`, `EXTRACTING`, `REVIEWING`, `COMPLETED`, `FAILED`다.
 
-### GET `/contracts/{id}/analysis`
+#### GET `/contracts/{id}/analysis`
 
 현재 공개된 성공 결과를 반환한다. 재분석이 실패한 뒤에도 이전 공개 결과가 있으면 읽을 수 있다. `processingStatus`는 현재 계약서 상태이며, `completedAt`은 공개된 리뷰의 완료 시각이다.
 
