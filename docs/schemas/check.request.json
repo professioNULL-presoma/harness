@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "check.request.json",
+  "properties": {
+    "address": {
+      "description": "도로명 또는 지번 + 동·호",
+      "minLength": 1,
+      "title": "Address",
+      "type": "string"
+    },
+    "deposit": {
+      "description": "보증금(원)",
+      "minimum": 0,
+      "title": "Deposit",
+      "type": "integer"
+    },
+    "monthly_rent": {
+      "description": "월세(원). 전세면 0",
+      "minimum": 0,
+      "title": "Monthly Rent",
+      "type": "integer"
+    },
+    "contract_date": {
+      "description": "계약일",
+      "format": "date",
+      "title": "Contract Date",
+      "type": "string"
+    },
+    "registry_s3_key": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "마스킹한 등기부 PDF의 S3 키",
+      "title": "Registry S3 Key"
+    },
+    "other_deposits": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "사용자가 확인한 다른 임차인 보증금 합계(원). 다가구처럼 등기부에 안 나오는 경우에 쓴다. 모르면 null",
+      "title": "Other Deposits"
+    },
+    "user_checks": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "description": "사용자 직접 체크. 키: contract_party, deposit_account, tax_arrears, landlord_hug_list",
+      "title": "User Checks",
+      "type": "object"
+    }
+  },
+  "required": [
+    "address",
+    "deposit",
+    "monthly_rent",
+    "contract_date"
+  ],
+  "title": "CheckRequest",
+  "type": "object"
+}
