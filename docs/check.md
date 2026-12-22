@@ -1,6 +1,6 @@
 # 보증금 확인 API (`/check`)
 
-> **v0.2** · 작성: 소희(ai) · ai 레포 `engine/schema.py`, `engine/check.py` 기준
+> **v0.3** · 작성: 소희(ai) · ai 레포 `engine/schema.py`, `engine/check.py` 기준
 > backend(채민)가 호출하고 결과를 저장한다 (backend #30). 형식이 바뀌면 이 문서와 [schemas/](schemas/)를 먼저 고친다.
 > **JSON Schema**: [schemas/check.request.json](schemas/check.request.json), [schemas/check.response.json](schemas/check.response.json) (ai 코드에서 자동 생성, `python scripts/export_schemas.py`)
 
@@ -89,7 +89,7 @@
   "notice": "점수 대상 11개 중 11개를 확인했고 9개가 기준을 통과했습니다. 앞선 담보, 선순위 채권 비율 항목이 기준을 통과하지 못했습니다. 근거를 보고 계약 조건을 다시 살펴보세요.",
   "registry_viewed_on": "2026-12-18",
   "disclaimer": "이 결과는 국토교통부, 주택도시보증공사(HUG) 등 공공기관 자료와 대법원 판례를 바탕으로 만든 확인 기준을 통과했는지 보여 주는 참고 정보입니다. …",
-  "engine_version": "0.2.0"
+  "engine_version": "0.3.0"
 }
 ```
 
@@ -107,7 +107,8 @@
 | `value`, `threshold` | 확인한 값과 비교한 기준값 (비율은 0~1, 금액은 원, 기간은 일). 없으면 `null` |
 | `evidence` | 확인한 사실 문장 (등기부 쪽·순위 번호 등). 결론 표현은 들어가지 않는다 |
 | `source` | 기준·자료의 출처 |
-| `precedents` | 관련 판례 사건번호 목록 (연결 작업 중, 지금은 `[]`) |
+| `law_refs` | 관련 법령 조문 목록 (LawRef, [findings.md](./findings.md#lawref-법령-근거) 참고). 항목마다 정해 둔 조문이며 통과 여부와 상관없이 같다. 연결할 조문이 없는 항목(전세가율·보증보험 등 집사·HUG 기준)은 `[]` |
+| `precedents` | 관련 대법원 판례 사건번호 최대 2개. 그 항목 주제로 모은 판례 중 연결 조문을 인용한 것. **참고 정보로만** 표시한다. 링크는 `https://www.law.go.kr/판례/(사건번호)` |
 
 ### 항목 목록
 
@@ -165,7 +166,12 @@
 - ai는 주소·등기부 내용을 로그에 남기지 않는다. 등기부 PDF는 메모리에서만 읽고 저장하지 않는다
 - `registry_s3_key`는 backend가 소유권을 확인한 파일만 보낸다. ai는 키가 누구 것인지 확인하지 않는다
 
-## 6. 정해지지 않은 것
+## 6. 법령·판례 근거 (v0.3)
 
-- 판례 연결(`precedents`): 국가법령정보 API 연동 후 채운다
+- 국가법령정보 공동활용 API에서 확인한 현행 조문·대법원 판례만 연결한다 (ai `legal/corpus.json`). 시행 전 조문과 확인 못 한 자료는 연결하지 않는다
+- 항목별 연결표는 ai `legal/refs.py`의 `ITEM_ARTICLES`
+- 조문·판례는 판단 근거가 아니라 **관련 정보**다. 화면에서 "이 법에 따라 위험" 같은 결론으로 쓰지 않는다
+
+## 7. 정해지지 않은 것
+
 - 결과 저장 형식: backend #30에서 `items`를 그대로 JSON으로 저장할지, 항목별 행으로 나눌지 정한다

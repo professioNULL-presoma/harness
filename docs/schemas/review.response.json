@@ -131,11 +131,19 @@
           "title": "Question"
         },
         "law_refs": {
-          "description": "법령 근거. RAG 붙기 전까지는 []",
+          "description": "관련 법령 조문. 서버가 공식 출처 자료에서 확인한 것만 (없으면 [])",
           "items": {
             "$ref": "#/$defs/LawRef"
           },
           "title": "Law Refs",
+          "type": "array"
+        },
+        "precedents": {
+          "description": "관련 대법원 판례. 참고 정보로만 표시",
+          "items": {
+            "$ref": "#/$defs/PrecedentRef"
+          },
+          "title": "Precedents",
           "type": "array"
         }
       },
@@ -161,10 +169,18 @@
           "type": "string"
         },
         "article": {
+          "description": "조문 번호 (예: 제3조의2)",
           "title": "Article",
           "type": "string"
         },
+        "title": {
+          "default": "",
+          "description": "조문 제목",
+          "title": "Title",
+          "type": "string"
+        },
         "text": {
+          "description": "조문 본문 (공식 출처 그대로)",
           "title": "Text",
           "type": "string"
         },
@@ -177,7 +193,21 @@
               "type": "null"
             }
           ],
+          "description": "조문 시행일 YYYYMMDD",
           "title": "Effective Date"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "국가법령정보센터 조문 링크",
+          "title": "Url"
         }
       },
       "required": [
@@ -212,6 +242,48 @@
         "prompt_version"
       ],
       "title": "LlmMeta",
+      "type": "object"
+    },
+    "PrecedentRef": {
+      "properties": {
+        "case_no": {
+          "description": "사건번호",
+          "title": "Case No",
+          "type": "string"
+        },
+        "court": {
+          "title": "Court",
+          "type": "string"
+        },
+        "decided_on": {
+          "description": "선고일 YYYYMMDD",
+          "title": "Decided On",
+          "type": "string"
+        },
+        "name": {
+          "description": "사건명",
+          "title": "Name",
+          "type": "string"
+        },
+        "summary": {
+          "description": "판결요지(없으면 판시사항). 참고 정보로만 표시",
+          "title": "Summary",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "case_no",
+        "court",
+        "decided_on",
+        "name",
+        "summary",
+        "url"
+      ],
+      "title": "PrecedentRef",
       "type": "object"
     },
     "RiskCounts": {
