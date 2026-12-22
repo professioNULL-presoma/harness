@@ -1,0 +1,231 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "check.response.json",
+  "$defs": {
+    "Grade": {
+      "enum": [
+        "확인 양호",
+        "주의",
+        "확인 필요"
+      ],
+      "title": "Grade",
+      "type": "string"
+    },
+    "ItemId": {
+      "enum": [
+        "jeonse_ratio",
+        "guarantee_insurance",
+        "senior_debt_ratio",
+        "priority_repayment",
+        "prior_mortgage",
+        "title_restriction",
+        "recent_transfer",
+        "illegal_building",
+        "contract_party",
+        "deposit_account",
+        "tax_arrears",
+        "landlord_hug_list",
+        "balance_day_registry"
+      ],
+      "title": "ItemId",
+      "type": "string"
+    },
+    "ItemResult": {
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ItemId"
+        },
+        "status": {
+          "$ref": "#/$defs/ItemStatus"
+        },
+        "passed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "checked면 true·false, 아니면 null. 안내 항목은 항상 null",
+          "title": "Passed"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "확인한 값 (비율, 금액 등)",
+          "title": "Value"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "비교한 기준값",
+          "title": "Threshold"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "확인한 사실 문장. 결론 표현 금지",
+          "title": "Evidence"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "기준의 출처",
+          "title": "Source"
+        },
+        "precedents": {
+          "description": "관련 판례 사건번호",
+          "items": {
+            "type": "string"
+          },
+          "title": "Precedents",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "status"
+      ],
+      "title": "ItemResult",
+      "type": "object"
+    },
+    "ItemStatus": {
+      "enum": [
+        "checked",
+        "missing",
+        "unreadable"
+      ],
+      "title": "ItemStatus",
+      "type": "string"
+    },
+    "Score": {
+      "properties": {
+        "checked": {
+          "description": "확인한 항목 수",
+          "minimum": 0,
+          "title": "Checked",
+          "type": "integer"
+        },
+        "passed": {
+          "description": "확인한 항목 중 통과한 수",
+          "minimum": 0,
+          "title": "Passed",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "확인하지 못한 항목 수 (missing + unreadable)",
+          "minimum": 0,
+          "title": "Missing",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "checked",
+        "passed",
+        "missing"
+      ],
+      "title": "Score",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "address": {
+      "title": "Address",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/ItemResult"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "score": {
+      "$ref": "#/$defs/Score"
+    },
+    "grade": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Grade"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "확인 양호·주의·확인 필요. 등기부 항목을 하나도 확인하지 못하면(미제출·판독 실패) null"
+    },
+    "notice": {
+      "title": "Notice",
+      "type": "string"
+    },
+    "registry_viewed_on": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "결과에 쓴 등기부의 열람일",
+      "title": "Registry Viewed On"
+    },
+    "disclaimer": {
+      "default": "이 결과는 국토교통부, 주택도시보증공사(HUG) 등 공공기관 자료와 대법원 판례를 바탕으로 만든 확인 기준을 통과했는지 보여 주는 참고 정보입니다. 법률 자문이나 보증금 반환을 보장하지 않습니다. 계약 전 구체적인 판단은 대한법률구조공단(132), 전세피해지원센터 등 공공 상담기관이나 법률 전문가와 상담하세요.",
+      "title": "Disclaimer",
+      "type": "string"
+    },
+    "engine_version": {
+      "default": "0.2.0",
+      "title": "Engine Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "address",
+    "items",
+    "score",
+    "grade",
+    "notice"
+  ],
+  "title": "CheckResponse",
+  "type": "object"
+}
