@@ -13,7 +13,9 @@ Base URL은 `https://myzipsa.org/api`다. 아래 경로의 `/v1`을 한 번만 �
 | 결과 조회 | GET /v1/checks/{checkId} | 200 · status에 따라 표시 |
 | 내 확인 내역 | GET /v1/checks?page=0&size=20 | 200 · 선택한 checkId로 결과 조회 |
 
-## 1. 등기부 PDF 올리기
+내부 엔진 규격은 [POST /check](./check.md)를 참고한다. 기본 확인은 2번부터 시작한다. 등기부로 상세 확인할 때는 1번부터 시작한다.
+
+## 1. 등기부 PDF 올리기 (상세 확인)
 
 개인정보를 가린 최종 PDF 한 개를 사용한다. 현재 동의 문서의 UUID를 consentDocumentId로 보내고 실제 동의를 받은 경우에만 agreed를 true로 보낸다. checksumSha256은 최종 파일 바이트의 SHA-256을 Base64로 인코딩한 값이다.
 
@@ -41,15 +43,21 @@ S3에는 서명된 fields 전체와 마지막 file만 보낸다. 앱 토큰을 �
 
 ## 2. 확인 요청
 
-S3 성공 후 POST /v1/checks에 JSON을 보낸다. 금액은 원 단위 정수이며 월세가 없는 경우만 0이다. 계약일은 YYYY-MM-DD 전체 날짜로 보낸다. 같은 달의 설정·말소를 구분해야 하므로 임의로 1일을 채우지 않는다.
+기본 확인은 `uploadId`를 생략하거나 null로 보내고, 상세 확인은 S3 업로드 성공 후 발급된 ID를 포함한다. 둘 다 POST /v1/checks를 사용한다. 기본 확인은 요청마다 새 checkId가 발급된다.
 
 ```json
-{"uploadId":"073bf641-16b7-48f3-98fb-f4d0e14a7120","address":"부산광역시 예시구 예시로 1 101호","deposit":50000000,"monthlyRent":300000,"contractDate":"2026-12-21","userChecks":{"contract_party":true,"deposit_account":true,"tax_arrears":null,"landlord_hug_list":null}}
+{"address":"부산광역시 예시구 예시로 1 101호","deposit":50000000,"monthlyRent":0,"contractDate":"2026-12-21"}
 ```
 
-`userChecks`는 선택 입력이다. 계약 상대방 일치, 입금 계좌 명의, 세금 체납, 임대인 보증사고 이력 순이며 각 값은 true/false/null이다. 미확인은 null 또는 키 생략으로 보낸다. 미확인을 false로 바꾸지 않는다. Spring은 `monthly_rent`, `contract_date`, `user_checks`로 변환하고 본인 업로드에서만 `registry_s3_key`를 가져온다. 이 경로는 마스킹한 PDF 1건이 필수다.
+주소, 보증금, 월세, 계약일은 두 단계 모두 필수다. 금액은 원 단위 정수이며 월세가 없는 경우만 0이다. 계약일은 YYYY-MM-DD 전체 날짜로 보낸다. 같은 달의 설정·말소를 구분해야 하므로 임의로 1일을 채우지 않는다.
 
-서버는 업로드 소유자와 파일을 검증하고 저장된 키를 사용한다. 같은 업로드와 입력을 재전송하면 기존 checkId를 반환하고 중복 실행하지 않는다. 입력이 달라지면 409다. 기존 요청의 현재 상태가 반환될 수 있다. FAILED 재시도 시 새로 업로드한다.
+```json
+{"uploadId":"073bf641-16b7-48f3-98fb-f4d0e14a7120","address":"부산광역시 예시구 예시로 1 101호","deposit":50000000,"monthlyRent":300000,"otherDeposits":null,"contractDate":"2026-12-21","userChecks":{"contract_party":true,"deposit_account":true,"tax_arrears":null,"landlord_hug_list":null}}
+```
+
+`userChecks`는 선택 입력이다. 계약 상대방 일치, 입금 계좌 명의, 세금 체납, 임대인 보증사고 이력 순이며 각 값은 true/false/null이다. 미확인은 null 또는 키 생략으로 보낸다. 미확인을 false로 바꾸지 않는다. Spring은 `monthly_rent`, `contract_date`, `user_checks`로 변환하고 본인 업로드에서만 `registry_s3_key`를 가져온다. `otherDeposits`는 다른 임차인의 보증금 합계(원)를 뜻한다. 0 이상 정수만 허용하며 모르면 생략하거나 null로 보낸다. 0은 없음을 확인한 경우다. 엔진 필드는 `other_deposits`다.
+
+상세 확인에서 서버는 업로드 소유자와 파일을 검증하고 저장된 키를 사용한다. 같은 업로드와 입력을 재전송하면 기존 checkId를 반환하고 중복 실행하지 않는다. 입력이 달라지면 409다. 기존 요청의 현재 상태가 반환될 수 있다. FAILED 재시도 시 새로 업로드한다.
 
 ```json
 {"checkId":"af342e73-d1de-4486-b1a9-050713519598","status":"PROCESSING"}
@@ -60,10 +68,10 @@ S3 성공 후 POST /v1/checks에 JSON을 보낸다. 금액은 원 단위 정수�
 GET /v1/checks/{checkId}가 PROCESSING이면 result는 null이다. 3초 간격으로 조회하고 화면 이탈 또는 COMPLETED, FAILED에서 중단한다. 아래는 완료 응답 예시다.
 
 ```json
-{"checkId":"af342e73-d1de-4486-b1a9-050713519598","status":"COMPLETED","result":{"items":[{"id":"title_restriction","status":"unreadable","passed":null,"evidence":"갑구 판독 불가","source":"등기부 갑구"}],"score":{"checked":0,"passed":0,"missing":11},"grade":"확인 필요","notice":"자료를 확인해 주세요.","disclaimer":"참고용 안내입니다.","engine_version":"예시"},"failure":null}
+{"checkId":"af342e73-d1de-4486-b1a9-050713519598","status":"COMPLETED","result":{"items":[{"id":"title_restriction","status":"unreadable","passed":null,"evidence":"갑구 판독 불가","source":"등기부 갑구"}],"score":{"checked":0,"passed":0,"missing":11},"grade":null,"registry_viewed_on":"2026-12-21","notice":"11개 중 0개를 확인했고 0개가 통과했습니다.","disclaimer":"참고용 안내입니다.","engine_version":"예시"},"failure":null}
 ```
 
-완료 예시는 일부 항목만 표시했다. `checked`일 때 `passed`가 true면 통과, false면 미통과다. `missing`(미확보)과 `unreadable`(판독 불가)은 `passed=null`이며 통과로 표시하지 않는다. `priority_repayment`, `balance_day_registry`는 안내로 점수에서 제외하며 checked여도 passed가 null이다. 항목의 value, threshold, precedents는 근거와 함께 표시할 수 있다. score는 checked, passed, missing 건수이고 grade는 확인 양호·주의·확인 필요 중 하나다. notice와 disclaimer를 함께 표시한다.
+완료 예시는 일부 항목만 표시했다. `checked`일 때 `passed`가 true면 통과, false면 미통과다. `missing`(미확보)과 `unreadable`(판독 불가)은 `passed=null`이며 통과로 표시하지 않는다. `priority_repayment`, `balance_day_registry`는 안내로 점수에서 제외하며 checked여도 passed가 null이다. 항목의 value, threshold, precedents는 근거와 함께 표시할 수 있다. score는 checked, passed, missing 건수이고 등기부 세 항목(`prior_mortgage`, `title_restriction`, `recent_transfer`) 중 하나라도 checked면 `grade`는 확인 양호·주의·확인 필요 중 하나다. 모두 미확인이면 `grade=null`이다. 이때 등급을 숨기고 확인 건수와 통과 건수를 보여준다. `result.registry_viewed_on`은 열람일(YYYY-MM-DD)이며 알 수 없으면 null이다. 계약일보다 30일 넘게 앞서면 엔진이 notice에 최신본 안내를 추가한다. notice와 disclaimer를 함께 표시한다.
 
 엔진 오류나 잘못된 응답은 `{"status":"FAILED","result":null,"failure":{"code":"CHECK_FAILED","message":"확인을 완료하지 못했습니다."}}`와 checkId를 반환한다. 원본 주소와 S3 키는 공개 결과·내역에 포함하지 않는다.
 
@@ -77,7 +85,7 @@ GET /v1/checks는 본인 기록만 최신순으로 반환한다. page는 0부터
 
 ## 오류 처리
 
-오류는 error.code, error.message, error.details를 읽는다. 400은 입력 수정, 401은 재인증, 404는 타인 소유와 미존재를 동일하게 안내한다. 409는 동의 버전 또는 업로드 충돌, 413은 용량, 415는 파일 형식을 확인한다. 503은 접수 실패로 안내한다. S3 오류는 별도로 처리하고 확인 요청을 중단한다.
+오류는 error.code, error.message, error.details를 읽는다. 400은 입력 수정, 401은 재인증, 404는 타인 소유와 미존재를 동일하게 안내한다. 409는 동의 버전 또는 업로드 충돌, 413은 용량, 415는 파일 형식을 확인한다. 422는 등기부 마스킹 또는 PDF 텍스트 상태를 확인한다. 503은 접수 실패로 안내한다. S3 오류는 별도로 처리하고 확인 요청을 중단한다.
 
 ## 이전 계약서 분석 명세
 
