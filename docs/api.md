@@ -77,9 +77,17 @@ GET /v1/checks/{checkId}가 PROCESSING이면 result는 null이다. 3초 간격�
 {"checkId":"af342e73-d1de-4486-b1a9-050713519598","status":"COMPLETED","result":{"items":[{"id":"title_restriction","status":"unreadable","passed":null,"evidence":"갑구 판독 불가","source":"등기부 갑구"}],"score":{"checked":0,"passed":0,"missing":11},"grade":null,"registry_viewed_on":"2026-12-21","notice":"11개 중 0개를 확인했고 0개가 통과했습니다.","disclaimer":"참고용 안내입니다.","engine_version":"예시"},"failure":null}
 ```
 
-완료 예시는 일부 항목만 표시했다. `checked`일 때 `passed`가 true면 통과, false면 미통과다. `missing`(미확보)과 `unreadable`(판독 불가)은 `passed=null`이며 통과로 표시하지 않는다. `priority_repayment`, `balance_day_registry`는 안내로 점수에서 제외하며 checked여도 passed가 null이다. 항목의 value, threshold, precedents는 근거와 함께 표시할 수 있다. score는 checked, passed, missing 건수이고 등기부 세 항목(`prior_mortgage`, `title_restriction`, `recent_transfer`) 중 하나라도 checked면 `grade`는 확인 양호·주의·확인 필요 중 하나다. 모두 미확인이면 `grade=null`이다. 이때 등급을 숨기고 확인 건수와 통과 건수를 보여준다. `result.registry_viewed_on`은 열람일(YYYY-MM-DD)이며 알 수 없으면 null이다. 계약일보다 30일 넘게 앞서면 엔진이 notice에 최신본 안내를 추가한다. notice와 disclaimer를 함께 표시한다.
+완료 예시는 일부 항목만 표시했다. `checked`일 때 `passed`가 true면 통과, false면 미통과다. `missing`(미확보)과 `unreadable`(판독 불가)은 `passed=null`이며 통과로 표시하지 않는다. `priority_repayment`, `balance_day_registry`는 안내로 점수에서 제외하며 checked여도 passed가 null이다. 항목의 `value`, `threshold`는 근거와 함께 표시할 수 있다. score는 checked, passed, missing 건수이고 등기부 세 항목(`prior_mortgage`, `title_restriction`, `recent_transfer`) 중 하나라도 checked면 `grade`는 확인 양호·주의·확인 필요 중 하나다. 모두 미확인이면 `grade=null`이다. 이때 등급을 숨기고 확인 건수와 통과 건수를 보여준다. `result.registry_viewed_on`은 열람일(YYYY-MM-DD)이며 알 수 없으면 null이다. 계약일보다 30일 넘게 앞서면 엔진이 notice에 최신본 안내를 추가한다. notice와 disclaimer를 함께 표시한다.
 
 엔진 오류나 잘못된 응답은 `{"status":"FAILED","result":null,"failure":{"code":"CHECK_FAILED","message":"확인을 완료하지 못했습니다."}}`와 checkId를 반환한다. 원본 주소와 S3 키는 공개 결과·내역에 포함하지 않는다.
+
+#### 항목별 법령·판례 표시
+
+[AI #47](https://github.com/professioNULL-presoma/ai/pull/47)과 [내부 명세 #11](https://github.com/professioNULL-presoma/harness/pull/11) 기준으로 엔진 v0.3부터 다음 값을 `result.items[]`에서 읽는다.
+
+- `law_refs`는 조문 목록이다. `law_name`, `article`, `title`, `text`를 표시하고 `effective_date`(YYYYMMDD)와 `url`은 값이 있을 때만 표시한다.
+- `precedents`는 대법원 사건번호 문자열 배열로 최대 2건이다. 계약서 특약 검토의 판례 객체와 형식이 다르다.
+- 이전 버전에서 필드가 생략되거나 배열이 비어 있으면 해당 영역을 숨긴다. 법령·판례는 참고 자료이며 항목의 통과 여부와 점수를 바꾸지 않는다.
 
 ### 4. 내 확인 내역
 
@@ -95,7 +103,7 @@ GET /v1/checks는 본인 기록만 최신순으로 반환한다. page는 0부터
 
 ## 계약서 특약 확인 API
 
-월세 계약서의 특약을 확인하는 보조 기능이다. 아래는 이 기능에 필요한 인증·동의, 계약서 등록 및 분석 결과 조회 절차다.
+전세·월세 계약서의 특약을 확인하는 보조 기능이다. 아래는 이 기능에 필요한 인증·동의, 계약서 등록 및 분석 결과 조회 절차다.
 
 - 인증: `Authorization: Bearer <accessToken>`
 - 날짜: ISO 8601 (`2026-12-09T19:00:00+09:00`)
