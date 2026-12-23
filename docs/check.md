@@ -1,6 +1,6 @@
 # 보증금 확인 API (`/check`)
 
-> **v0.2** · 작성: 소희(ai) · ai 레포 `engine/schema.py`, `engine/check.py` 기준
+> **v0.3** · 작성: 소희(ai) · ai 레포 `engine/schema.py`, `engine/check.py` 기준
 > backend(채민)가 호출하고 결과를 저장한다 (backend #30). 형식이 바뀌면 이 문서와 [schemas/](schemas/)를 먼저 고친다.
 > **JSON Schema**: [schemas/check.request.json](schemas/check.request.json), [schemas/check.response.json](schemas/check.response.json) (ai 코드에서 자동 생성, `python scripts/export_schemas.py`)
 
@@ -61,6 +61,24 @@
       "threshold": null,
       "evidence": "을구 1번 근저당 채권최고액 1억 2,000만 원, 2024-03-02 접수",
       "source": "등기사항전부증명서",
+      "law_refs": [
+        {
+          "law_name": "주택임대차보호법",
+          "article": "제3조의2",
+          "title": "보증금의 회수",
+          "text": "제3조의2(보증금의 회수) ① 임차인(제3조제2항 및 제3항의 법인을 포함한다. 이하 같다)이 …",
+          "effective_date": "20260102",
+          "url": "https://www.law.go.kr/법령/주택임대차보호법/제3조의2"
+        },
+        {
+          "law_name": "민법",
+          "article": "제356조",
+          "title": "저당권의 내용",
+          "text": "제356조(저당권의 내용) 저당권자는 채무자 또는 제삼자가 점유를 이전하지 아니하고 …",
+          "effective_date": "20260317",
+          "url": "https://www.law.go.kr/법령/민법/제356조"
+        }
+      ],
       "precedents": []
     },
     {
@@ -71,6 +89,7 @@
       "threshold": 0.7,
       "evidence": "보증금 1억 원, 매매 시세 2억 원",
       "source": "국토교통부 실거래가",
+      "law_refs": [],
       "precedents": []
     },
     {
@@ -81,6 +100,11 @@
       "threshold": 85000000,
       "evidence": "보증금 1억 원, 부산광역시(군 제외) 적용 기준 보증금 8,500만 원 이하, 한도 2,800만 원",
       "source": "주택임대차보호법 시행령 제10조·제11조",
+      "law_refs": [
+        { "law_name": "주택임대차보호법", "article": "제8조", "title": "보증금 중 일정액의 보호", "text": "…", "effective_date": "20260102", "url": "https://www.law.go.kr/법령/주택임대차보호법/제8조" },
+        { "law_name": "주택임대차보호법 시행령", "article": "제10조", "title": "보증금 중 일정액의 범위 등", "text": "…", "effective_date": "20260701", "url": "https://www.law.go.kr/법령/주택임대차보호법 시행령/제10조" },
+        { "law_name": "주택임대차보호법 시행령", "article": "제11조", "title": "우선변제를 받을 임차인의 범위", "text": "…", "effective_date": "20260701", "url": "https://www.law.go.kr/법령/주택임대차보호법 시행령/제11조" }
+      ],
       "precedents": []
     }
   ],
@@ -89,11 +113,13 @@
   "notice": "점수 대상 11개 중 11개를 확인했고 9개가 기준을 통과했습니다. 앞선 담보, 선순위 채권 비율 항목이 기준을 통과하지 못했습니다. 근거를 보고 계약 조건을 다시 살펴보세요.",
   "registry_viewed_on": "2026-12-18",
   "disclaimer": "이 결과는 국토교통부, 주택도시보증공사(HUG) 등 공공기관 자료와 대법원 판례를 바탕으로 만든 확인 기준을 통과했는지 보여 주는 참고 정보입니다. …",
-  "engine_version": "0.2.0"
+  "engine_version": "0.3.0"
 }
 ```
 
-예시는 가상 테스트 물건이며 `items`를 3개만 남겼다. 실제 응답에는 13개가 모두 들어 있다.
+예시는 가상 테스트 물건이며 `items`를 3개만 남겼다. 실제 응답에는 13개가 모두 들어 있다. 조문 `text`는 길어서 `…`로 줄였고 실제 응답에는 본문 전체가 들어 있다. `precedents`는 판례 코퍼스에 맞는 판례가 있으면 사건번호가 들어간다.
+
+`law_refs`·`precedents`는 법령 연결(ai #47) 이후 응답에 항상 있고 근거가 없으면 `[]`다. 그 전에 저장한 결과에는 두 필드가 아예 없을 수 있으니, 없거나 비어 있으면 근거 영역을 숨긴다.
 
 ## 2. 항목
 
@@ -107,7 +133,8 @@
 | `value`, `threshold` | 확인한 값과 비교한 기준값 (비율은 0~1, 금액은 원, 기간은 일). 없으면 `null` |
 | `evidence` | 확인한 사실 문장 (등기부 쪽·순위 번호 등). 결론 표현은 들어가지 않는다 |
 | `source` | 기준·자료의 출처 |
-| `precedents` | 관련 판례 사건번호 목록 (연결 작업 중, 지금은 `[]`) |
+| `law_refs` | 관련 법령 조문 목록 (LawRef, [findings.md](./findings.md#lawref-법령-근거) 참고). 항목마다 정해 둔 조문이며 통과 여부와 상관없이 같다. 연결할 조문이 없는 항목(전세가율·보증보험 등 집사·HUG 기준)은 `[]` |
+| `precedents` | 관련 대법원 판례 사건번호 최대 2개. 그 항목 주제로 모은 판례 중 연결 조문을 인용한 것. **참고 정보로만** 표시한다. 링크는 `https://www.law.go.kr/판례/(사건번호)` |
 
 ### 항목 목록
 
@@ -165,7 +192,12 @@
 - ai는 주소·등기부 내용을 로그에 남기지 않는다. 등기부 PDF는 메모리에서만 읽고 저장하지 않는다
 - `registry_s3_key`는 backend가 소유권을 확인한 파일만 보낸다. ai는 키가 누구 것인지 확인하지 않는다
 
-## 6. 정해지지 않은 것
+## 6. 법령·판례 근거 (v0.3)
 
-- 판례 연결(`precedents`): 국가법령정보 API 연동 후 채운다
+- 국가법령정보 공동활용 API에서 확인한 현행 조문·대법원 판례만 연결한다 (ai `legal/corpus.json`). 시행 전 조문과 확인 못 한 자료는 연결하지 않는다
+- 항목별 연결표는 ai `legal/refs.py`의 `ITEM_ARTICLES`
+- 조문·판례는 판단 근거가 아니라 **관련 정보**다. 화면에서 "이 법에 따라 위험" 같은 결론으로 쓰지 않는다
+
+## 7. 정해지지 않은 것
+
 - 결과 저장 형식: backend #30에서 `items`를 그대로 JSON으로 저장할지, 항목별 행으로 나눌지 정한다

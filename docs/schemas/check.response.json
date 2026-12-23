@@ -109,8 +109,16 @@
           "description": "기준의 출처",
           "title": "Source"
         },
+        "law_refs": {
+          "description": "관련 법령 조문 (공식 출처에서 확인한 것만)",
+          "items": {
+            "$ref": "#/$defs/LawRef"
+          },
+          "title": "Law Refs",
+          "type": "array"
+        },
         "precedents": {
-          "description": "관련 판례 사건번호",
+          "description": "관련 대법원 판례 사건번호. 참고 정보",
           "items": {
             "type": "string"
           },
@@ -133,6 +141,63 @@
       ],
       "title": "ItemStatus",
       "type": "string"
+    },
+    "LawRef": {
+      "properties": {
+        "law_name": {
+          "title": "Law Name",
+          "type": "string"
+        },
+        "article": {
+          "description": "조문 번호 (예: 제3조의2)",
+          "title": "Article",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "description": "조문 제목",
+          "title": "Title",
+          "type": "string"
+        },
+        "text": {
+          "description": "조문 본문 (공식 출처 그대로)",
+          "title": "Text",
+          "type": "string"
+        },
+        "effective_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "조문 시행일 YYYYMMDD",
+          "title": "Effective Date"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "국가법령정보센터 조문 링크",
+          "title": "Url"
+        }
+      },
+      "required": [
+        "law_name",
+        "article",
+        "text",
+        "effective_date"
+      ],
+      "title": "LawRef",
+      "type": "object"
     },
     "Score": {
       "properties": {
@@ -214,7 +279,7 @@
       "type": "string"
     },
     "engine_version": {
-      "default": "0.2.0",
+      "default": "0.3.0",
       "title": "Engine Version",
       "type": "string"
     }
