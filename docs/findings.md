@@ -35,7 +35,8 @@
         { "page": 2, "clause_label": "특약 3항", "text": "계약기간 내 중도 퇴실 시 임차인이 새 임차인을 구하고 중개수수료를 부담한다.", "bbox": null }
       ],
       "question": "중도 퇴실할 때 새 세입자를 못 구하면 보증금은 언제 돌려주시나요?",
-      "law_refs": []
+      "law_refs": [],
+      "precedents": []
     },
     {
       "id": "f2",
@@ -49,7 +50,17 @@
         { "page": 2, "clause_label": "특약 2항", "text": "퇴실 시 청소비 15만원은 보증금에서 공제한다.", "bbox": null }
       ],
       "question": "직접 청소하고 나가도 청소비 15만 원을 공제하시나요?",
-      "law_refs": []
+      "law_refs": [
+        {
+          "law_name": "민법",
+          "article": "제398조",
+          "title": "배상액의 예정",
+          "text": "제398조(배상액의 예정) ①당사자는 채무불이행에 관한 손해배상액을 예정할 수 있다. ②손해배상의 예정액이 부당히 과다한 경우에는 법원은 적당히 감액할 수 있다. …",
+          "effective_date": "20260317",
+          "url": "https://www.law.go.kr/법령/민법/제398조"
+        }
+      ],
+      "precedents": []
     },
     {
       "id": "f3",
@@ -63,7 +74,8 @@
         { "page": 1, "clause_label": "제1조", "text": "관리비 금 오만원정 (₩50,000) (정액, 포함 항목: 별도 협의)", "bbox": null }
       ],
       "question": "관리비 5만 원에 수도, 인터넷, 전기 중 무엇이 포함되나요?",
-      "law_refs": []
+      "law_refs": [],
+      "precedents": []
     },
     {
       "id": "f4",
@@ -77,13 +89,14 @@
         { "page": 1, "clause_label": "제2조", "text": "임대차 기간은 인도일로부터 2028년 12월 31일까지(24개월)로 한다.", "bbox": null }
       ],
       "question": null,
-      "law_refs": []
+      "law_refs": [],
+      "precedents": []
     }
   ],
   "meta": {
-    "model_name": "gpt-5.5-2026-04-23",
-    "model_version": "gpt-5.5-2026-04-23",
-    "prompt_version": 4
+    "model_name": "claude-opus-5-5",
+    "model_version": "claude-opus-5-5",
+    "prompt_version": 5
   }
 }
 ```
@@ -103,6 +116,8 @@
 | `question` | string \| null | O | 집주인에게 물어볼 질문. `CAUTION`·`CHECK`는 **항상 비어 있지 않음**(LLM이 비우면 주제별 기본 질문으로 채움), `GOOD`은 `null` |
 | `law_refs` | LawRef[] | O | 관련 법 조항. 없으면 `[]`. 아래 [LawRef](#lawref-법령-근거) 참고 |
 | `precedents` | PrecedentRef[] | O | 관련 대법원 판례. 없으면 `[]`. **참고 정보로만** 표시 |
+
+`law_refs`·`precedents`는 prompt_version 5 응답부터 항상 있고 근거가 없으면 `[]`다. 그 전에 저장한 결과에는 두 필드가 아예 없을 수 있으니, 없거나 비어 있으면 근거 영역을 숨긴다.
 
 ### Evidence (원문 근거)
 
@@ -273,8 +288,8 @@ ai는 LLM이 인용한 문장을 OCR 결과에서 다시 찾아 `text`를 **실�
     }
   ],
   "meta": {
-    "model_name": "gpt-5.5-2026-04-23",
-    "model_version": "gpt-5.5-2026-04-23",
+    "model_name": "claude-opus-5-5",
+    "model_version": "claude-opus-5-5",
     "prompt_version": 2,
     "extraction_version": 2
   }
