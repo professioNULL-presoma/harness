@@ -61,7 +61,7 @@ S3에는 서명된 fields 전체와 마지막 file만 보낸다. 앱 토큰을 �
 {"uploadId":"073bf641-16b7-48f3-98fb-f4d0e14a7120","address":"부산광역시 예시구 예시로 1 101호","deposit":50000000,"monthlyRent":300000,"otherDeposits":null,"contractDate":"2026-12-21","userChecks":{"contract_party":true,"deposit_account":true,"tax_arrears":null,"landlord_hug_list":null}}
 ```
 
-`userChecks`는 선택 입력이다. 계약 상대방 일치, 입금 계좌 명의, 세금 체납, 임대인 보증사고 이력 순이며 각 값은 true/false/null이다. 미확인은 null 또는 키 생략으로 보낸다. 미확인을 false로 바꾸지 않는다. Spring은 `monthly_rent`, `contract_date`, `user_checks`로 변환하고 본인 업로드에서만 `registry_s3_key`를 가져온다. `otherDeposits`는 다른 임차인의 보증금 합계(원)를 뜻한다. 0 이상 정수만 허용하며 모르면 생략하거나 null로 보낸다. 0은 없음을 확인한 경우다. 엔진 필드는 `other_deposits`다.
+`userChecks`는 선택 입력이다. 계약 상대방 일치, 입금 계좌 명의, 세금 체납, 임대인 보증사고 이력 순이며 각 값은 true/false/null이다. `true`는 기준을 통과하는 쪽으로 확인한 경우(소유자와 같음, 소유자 명의 계좌, 체납 없음, HUG 이력 없음)이고 `false`는 확인했는데 그렇지 않은 경우다. 키별 뜻과 화면 질문 예는 [check.md](./check.md)의 `user_checks` 표를 따른다. 조회만 하고 결과를 모르면 null이다. 미확인은 null 또는 키 생략으로 보낸다. 미확인을 false로 바꾸지 않는다. Spring은 `monthly_rent`, `contract_date`, `user_checks`로 변환하고 본인 업로드에서만 `registry_s3_key`를 가져온다. `otherDeposits`는 다른 임차인의 보증금 합계(원)를 뜻한다. 0 이상 정수만 허용하며 모르면 생략하거나 null로 보낸다. 0은 없음을 확인한 경우다. 다가구는 건물 전체, 다세대·오피스텔은 해당 호실 기준이다. 등기부에 임차권·전세권이 없다는 이유만으로 0을 넣지 않는다 (미등기 임차인이 있을 수 있다). 엔진 필드는 `other_deposits`다.
 
 상세 확인에서 서버는 업로드 소유자와 파일을 검증하고 저장된 키를 사용한다. 같은 업로드와 입력을 재전송하면 기존 checkId를 반환하고 중복 실행하지 않는다. 입력이 달라지면 409다. 기존 요청의 현재 상태가 반환될 수 있다. FAILED 재시도 시 새로 업로드한다.
 
