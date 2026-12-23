@@ -4,7 +4,7 @@
 
 ## 등기부 확인 API
 
-**프론트 연동 초안 · 2026-12-22 · [backend #30](https://github.com/professioNULL-presoma/backend/issues/30)**
+**프론트 연동 초안 · 2026-12-23 · [backend #30](https://github.com/professioNULL-presoma/backend/issues/30)**
 
 Base URL은 `https://myzipsa.org/api`다. 아래 경로의 `/v1`을 한 번만 붙인다. Spring 요청에는 `Authorization: Bearer <accessToken>`을 보낸다. 회원 ID는 토큰에서 읽는다.
 
@@ -12,7 +12,7 @@ Base URL은 `https://myzipsa.org/api`다. 아래 경로의 `/v1`을 한 번만 �
 
 | 화면 동작 | Spring 요청 | 성공 시 다음 동작 |
 |---|---|---|
-| 등기부 업로드 권한 발급 | POST /v1/uploads | 201 · S3에 직접 업로드 |
+| 등기부 업로드 권한 발급 | POST /v1/uploads?purpose=registry | 201 · S3에 직접 업로드 |
 | 확인 요청 | POST /v1/checks | 202 · checkId 보관 |
 | 결과 조회 | GET /v1/checks/{checkId} | 200 · status에 따라 표시 |
 | 내 확인 내역 | GET /v1/checks?page=0&size=20 | 200 · 선택한 checkId로 결과 조회 |
@@ -20,6 +20,8 @@ Base URL은 `https://myzipsa.org/api`다. 아래 경로의 `/v1`을 한 번만 �
 내부 엔진 규격은 [POST /check](./check.md)를 참고한다. 기본 확인은 2번부터 시작한다. 등기부로 상세 확인할 때는 1번부터 시작한다.
 
 ### 1. 등기부 PDF 올리기 (상세 확인)
+
+`POST /v1/uploads?purpose=registry`로 등기부 전용 권한을 발급받는다. 기존 계약서 업로드는 `purpose`를 생략한다. 두 용도의 업로드는 서로 바꿔 쓸 수 없다. 등기부 기본 경로는 `incoming/registry/`다. 클라이언트는 응답의 `fields.key`를 그대로 사용한다.
 
 개인정보를 가린 최종 PDF 한 개를 사용한다. 현재 동의 문서의 UUID를 consentDocumentId로 보내고 실제 동의를 받은 경우에만 agreed를 true로 보낸다. checksumSha256은 최종 파일 바이트의 SHA-256을 Base64로 인코딩한 값이다.
 
@@ -30,7 +32,7 @@ const body = {
   fileSizeBytes: file.size, consentDocumentId, agreed: true,
   checksumSha256: btoa(String.fromCharCode(...new Uint8Array(digest)))
 };
-const res = await fetch("https://myzipsa.org/api/v1/uploads", {
+const res = await fetch("https://myzipsa.org/api/v1/uploads?purpose=registry", {
   method: "POST", body: JSON.stringify(body),
   headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" }
 });
