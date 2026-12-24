@@ -74,7 +74,7 @@ S3에는 서명된 fields 전체와 마지막 file만 보낸다. 앱 토큰을 �
 GET /v1/checks/{checkId}가 PROCESSING이면 result는 null이다. 3초 간격으로 조회하고 화면 이탈 또는 COMPLETED, FAILED에서 중단한다. 아래는 완료 응답 예시다.
 
 ```json
-{"checkId":"af342e73-d1de-4486-b1a9-050713519598","status":"COMPLETED","result":{"items":[{"id":"title_restriction","status":"unreadable","passed":null,"evidence":"갑구 판독 불가","source":"등기부 갑구"}],"score":{"checked":0,"passed":0,"missing":11},"grade":null,"registry_viewed_on":"2026-12-21","notice":"11개 중 0개를 확인했고 0개가 통과했습니다.","disclaimer":"참고용 안내입니다.","engine_version":"예시"},"failure":null}
+{"checkId":"af342e73-d1de-4486-b1a9-050713519598","status":"COMPLETED","address":"부산광역시 가상구 예시로 1 101동 0101호","result":{"items":[{"id":"title_restriction","status":"unreadable","passed":null,"evidence":"갑구 판독 불가","source":"등기부 갑구"}],"score":{"checked":0,"passed":0,"missing":11},"grade":null,"registry_viewed_on":"2026-12-21","notice":"11개 중 0개를 확인했고 0개가 통과했습니다.","disclaimer":"참고용 안내입니다.","engine_version":"예시"},"failure":null}
 ```
 
 완료 예시는 일부 항목만 표시했다. `checked`일 때 `passed`가 true면 통과, false면 미통과다. `missing`(미확보)과 `unreadable`(판독 불가)은 `passed=null`이며 통과로 표시하지 않는다. `priority_repayment`, `balance_day_registry`는 안내로 점수에서 제외하며 checked여도 passed가 null이다. 항목의 `value`, `threshold`는 근거와 함께 표시할 수 있다. score는 checked, passed, missing 건수이고 등기부 세 항목(`prior_mortgage`, `title_restriction`, `recent_transfer`) 중 하나라도 checked면 `grade`는 확인 양호·주의·확인 필요 중 하나다. 모두 미확인이면 `grade=null`이다. 이때 등급을 숨기고 확인 건수와 통과 건수를 보여준다. `result.registry_viewed_on`은 열람일(YYYY-MM-DD)이며 알 수 없으면 null이다. 계약일보다 30일 넘게 앞서면 엔진이 notice에 최신본 안내를 추가한다. notice와 disclaimer를 함께 표시한다.
@@ -93,8 +93,10 @@ GET /v1/checks/{checkId}가 PROCESSING이면 result는 null이다. 3초 간격�
 
 GET /v1/checks는 본인 기록만 최신순으로 반환한다. page는 0부터, size는 기본 20이며 1~100이다. 빈 목록도 200과 items=[]를 반환한다.
 
+목록의 `items[].address`와 단건 응답 최상위 `address`는 로그인한 본인이 접수할 때 입력한 동·호 포함 주소다. 기본·상세 확인 모두 앞뒤 공백을 제거한 주소만 별도로 저장하며, 처리 중이나 실패한 기록도 같은 기준으로 표시한다. AI가 돌려준 주소나 등기부 원문은 사용하지 않는다. 이전 기록처럼 저장된 주소가 없으면 `null`이다. 필드가 없는 이전 서버 응답도 허용한다. 응답을 캐시하지 않으며 다른 사용자의 내역은 포함하지 않는다. 단건의 `result` 내부에는 주소를 넣지 않는다. 주소만으로 금액·계약일 등 다른 입력을 복원하거나 재접수하지 않는다.
+
 ```json
-{"items":[{"checkId":"af342e73-d1de-4486-b1a9-050713519598","status":"COMPLETED","createdAt":"2026-12-21T06:00:00Z"}],"page":0,"size":20,"hasNext":false}
+{"items":[{"checkId":"af342e73-d1de-4486-b1a9-050713519598","status":"COMPLETED","createdAt":"2026-12-21T06:00:00Z","address":"부산광역시 가상구 예시로 1 101동 0101호"}],"page":0,"size":20,"hasNext":false}
 ```
 
 ### 오류 처리
