@@ -93,8 +93,10 @@ GET /v1/checks/{checkId}가 PROCESSING이면 result는 null이다. 3초 간격�
 
 GET /v1/checks는 본인 기록만 최신순으로 반환한다. page는 0부터, size는 기본 20이며 1~100이다. 빈 목록도 200과 items=[]를 반환한다.
 
+목록의 `items[].address`는 로그인한 본인이 접수할 때 입력한 동·호 포함 주소다. 기본·상세 확인 모두 앞뒤 공백을 제거한 주소만 별도로 저장하며, 처리 중이나 실패한 기록도 같은 기준으로 표시한다. AI가 돌려준 주소나 등기부 원문은 사용하지 않는다. 이전 기록처럼 저장된 주소가 없으면 `null`이다. 필드가 없는 이전 서버 응답도 허용한다. 응답을 캐시하지 않으며 다른 사용자의 내역은 포함하지 않는다. 상세 결과 형식은 그대로 유지한다.
+
 ```json
-{"items":[{"checkId":"af342e73-d1de-4486-b1a9-050713519598","status":"COMPLETED","createdAt":"2026-12-21T06:00:00Z"}],"page":0,"size":20,"hasNext":false}
+{"items":[{"checkId":"af342e73-d1de-4486-b1a9-050713519598","status":"COMPLETED","createdAt":"2026-12-21T06:00:00Z","address":"부산광역시 가상구 예시로 1 101동 0101호"}],"page":0,"size":20,"hasNext":false}
 ```
 
 ### 오류 처리
