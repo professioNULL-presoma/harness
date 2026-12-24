@@ -128,6 +128,7 @@ GET /v1/checks는 본인 기록만 최신순으로 반환한다. page는 0부터
 | 로그인 | POST | `/auth/login` | X | 채민 | 개발 중 |
 | 현재 회원 | GET | `/auth/me` | O | 채민 | 개발 중 |
 | 현재 동의 문서 | GET | `/consent-documents/{type}` | X | 채민 | 개발 중 |
+| 회원 탈퇴 | DELETE | `/v1/users/me` | O | 소희 | 개발 중 |
 | 계약서 업로드 | POST | `/contracts` | O | 예준 | 설계 중 |
 | 계약서 목록 | GET | `/contracts` | O | 채민 | 개발 중 |
 | 계약서 분석 결과 | GET | `/contracts/{id}/analysis` | O | 소희 | 개발 중 |
@@ -184,6 +185,20 @@ JSON으로 `email`과 `password`를 보낸다. 발급된 JWT는 1시간 동안 �
 | 200 | `data: { id, nickname }` |
 | 401 | `INVALID_ACCESS_TOKEN` |
 | 503 | `AUTH_UNAVAILABLE` |
+
+#### DELETE `/v1/users/me`
+
+`Authorization: Bearer <accessToken>`과 함께 JSON으로 `password`를 보낸다. 비밀번호로 본인을 다시 확인한 뒤 탈퇴한다.
+
+- 체크리스트 기록(`registry_checks`의 접수 주소와 결과)을 삭제한다. 접수 주소 보관 기간은 탈퇴 시까지다.
+- 로그인 세션을 삭제하고 refresh 쿠키를 만료한다. 이미 발급된 access token도 더 이상 인증되지 않는다.
+- 계정의 이메일·닉네임·비밀번호를 비식별 값으로 바꾸고 상태를 `WITHDRAWN`으로 둔다. 같은 이메일로 다시 가입할 수 있다.
+- 계약서 분석 기록의 삭제 범위는 별도로 정한다.
+
+| HTTP | 응답 |
+|---|---|
+| 204 | 본문 없음 |
+| 401 | `AUTHENTICATION_REQUIRED`, `TOKEN_EXPIRED`(access 토큰 만료, refresh 뒤 다시 요청), `INVALID_TOKEN` 또는 `INVALID_CREDENTIALS`(비밀번호 불일치) |
 
 ### 계약서 내역과 분석 결과
 
