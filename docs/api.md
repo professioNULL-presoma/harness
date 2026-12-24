@@ -198,7 +198,7 @@ JSON으로 `email`과 `password`를 보낸다. 발급된 JWT는 1시간 동안 �
 | HTTP | 응답 |
 |---|---|
 | 204 | 본문 없음 |
-| 401 | `AUTHENTICATION_REQUIRED`, `INVALID_TOKEN` 또는 `INVALID_CREDENTIALS`(비밀번호 불일치) |
+| 401 | `AUTHENTICATION_REQUIRED`, `TOKEN_EXPIRED`(access 토큰 만료, refresh 뒤 다시 요청), `INVALID_TOKEN` 또는 `INVALID_CREDENTIALS`(비밀번호 불일치) |
 
 ### 계약서 내역과 분석 결과
 
